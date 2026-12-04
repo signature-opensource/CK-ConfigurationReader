@@ -733,11 +733,15 @@ public static class ConfigurationModelReader
         {
             if( type == typeof( ConfigurationSecretValue ) )
             {
+                // The handle, and its optional development default.
                 var children = s.GetChildren().ToList();
-                if( children is [var h] && h.Key.Equals( ConfigurationSecret.HandleKey, StringComparison.OrdinalIgnoreCase )
-                    && ConfigurationSecret.IsValidName( h.Value ) )
+                var h = children.FirstOrDefault( c => c.Key.Equals( ConfigurationSecret.HandleKey, StringComparison.OrdinalIgnoreCase ) );
+                var d = children.FirstOrDefault( c => ConfigurationSecret.IsDevDefaultKey( c.Key ) );
+                if( h != null && ConfigurationSecret.IsValidName( h.Value )
+                    && children.Count == (d == null ? 1 : 2)
+                    && (d == null || d.Value != null) )
                 {
-                    value = ConfigurationSecretValue.FromHandle( h.Value );
+                    value = ConfigurationSecretValue.FromHandle( h.Value, d?.Value );
                     return true;
                 }
             }
@@ -805,6 +809,6 @@ public static class ConfigurationModelReader
                                             : t == typeof( TimeSpan )
                                                 ? "a time span (\"00:05:00\", \"1.00:00:00\")"
                                                 : t == typeof( ConfigurationSecretValue )
-                                                    ? $"a value or a secret handle {{ \"{ConfigurationSecret.HandleKey}\": \"<Name>\" }}"
+                                                    ? $"a value or a secret handle {{ \"{ConfigurationSecret.HandleKey}\": \"<Name>\" }} (with an optional \"{ConfigurationSecret.DevDefaultKey}\")"
                                                     : $"a {t.Name}";
 }
