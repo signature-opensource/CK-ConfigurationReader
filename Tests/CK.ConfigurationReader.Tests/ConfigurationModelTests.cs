@@ -133,17 +133,36 @@ public class ConfigurationModelTests
 
         c = Collector();
         ConfigurationModelReader.TryRead<RootModel>( Section( "Root", """{ "ConnectionString": { "$SECRET": "not a name" } }""" ), "Root", c, out _ ).ShouldBeFalse();
-        Errors( c ).ShouldBe( ["""'Test:Root:ConnectionString' must be a value (a value or a secret handle { "$SECRET": "<Name>" } (with an optional "$DEV_DEFAULT")), not a section."""] );
+        Errors( c ).ShouldBe( ["""'Test:Root:ConnectionString' must be a value (a value or a secret handle { "$SECRET": "<Name>" } or { "$SECRET?": "<Name>" } (with an optional "$DEV_DEFAULT")), not a section."""] );
 
         // A handle may have a development default, nothing else.
         c = Collector();
         ConfigurationModelReader.TryRead<RootModel>( Section( "Root", """{ "ConnectionString": { "$SECRET": "Back:Db", "$DEV_DEFAULT": "Server=.;Integrated Security=True" } }""" ), "Root", c, out m ).ShouldBeTrue();
         m!.ConnectionString!.Value.SecretName.ShouldBe( "Back:Db" );
-        m.ConnectionString.Value.DevDefault.ShouldBe( "Server=.;Integrated Security=True" );
+        // The model knows that there is a default, never its value.
+        m.ConnectionString.Value.HasDevDefault.ShouldBeTrue();
+        m.ConnectionString.Value.IsOptional.ShouldBeFalse();
+        m.ConnectionString.Value.ToString().ShouldNotContain( "Integrated" );
         c = Collector();
         ConfigurationModelReader.TryRead<RootModel>( Section( "Root", """{ "ConnectionString": { "$SECRET": "Back:Db", "Other": "x" } }""" ), "Root", c, out _ ).ShouldBeFalse();
         c = Collector();
         ConfigurationModelReader.TryRead<RootModel>( Section( "Root", """{ "ConnectionString": { "$DEV_DEFAULT": "x" } }""" ), "Root", c, out _ ).ShouldBeFalse();
+
+        // An optional handle, with or without a development default.
+        c = Collector();
+        ConfigurationModelReader.TryRead<RootModel>( Section( "Root", """{ "ConnectionString": { "$SECRET?": "Back:Db" } }""" ), "Root", c, out m ).ShouldBeTrue( string.Join( ", ", Errors( c ) ) );
+        m!.ConnectionString!.Value.SecretName.ShouldBe( "Back:Db" );
+        m.ConnectionString.Value.IsOptional.ShouldBeTrue();
+        m.ConnectionString.Value.HasDevDefault.ShouldBeFalse();
+        m.ConnectionString.Value.ToString().ShouldBe( """{ "$SECRET?": "Back:Db" }""" );
+        c = Collector();
+        ConfigurationModelReader.TryRead<RootModel>( Section( "Root", """{ "ConnectionString": { "$SECRET?": "Back:Db", "$DEV_DEFAULT": "x" } }""" ), "Root", c, out m ).ShouldBeTrue( string.Join( ", ", Errors( c ) ) );
+        m!.ConnectionString!.Value.SecretName.ShouldBe( "Back:Db" );
+        m.ConnectionString.Value.IsOptional.ShouldBeTrue();
+        m.ConnectionString.Value.HasDevDefault.ShouldBeTrue();
+        // Both keys: an error.
+        c = Collector();
+        ConfigurationModelReader.TryRead<RootModel>( Section( "Root", """{ "ConnectionString": { "$SECRET": "Back:Db", "$SECRET?": "Back:Db" } }""" ), "Root", c, out _ ).ShouldBeFalse();
 
         // A ConfigurationSecretValue is a secret: its type says it.
         ConfigurationModelDescription.Get( typeof( RootModel ) ).Find( "ConnectionString" )!.IsSecret.ShouldBeTrue();

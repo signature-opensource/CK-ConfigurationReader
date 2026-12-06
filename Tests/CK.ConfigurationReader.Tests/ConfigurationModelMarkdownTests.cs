@@ -51,9 +51,12 @@ public class ConfigurationModelMarkdownTests
         b.ToString().ShouldContain( "| ConnectionString | `$SECRET:Db` |" );
         // A development default is said, never written.
         b.Clear();
-        ConfigurationModelMarkdown.AppendTable( b, d, new RootModel { ConnectionString = ConfigurationSecretValue.FromHandle( "Db", "Server=.;Integrated Security=True" ) }, null );
+        ConfigurationModelMarkdown.AppendTable( b, d, new RootModel { ConnectionString = ConfigurationSecretValue.FromHandle( "Db", hasDevDefault: true ) }, null );
         b.ToString().ShouldContain( "| ConnectionString | `$SECRET:Db` (with a development default) |" );
-        b.ToString().ShouldNotContain( "Integrated" );
+        // An optional handle.
+        b.Clear();
+        ConfigurationModelMarkdown.AppendTable( b, d, new RootModel { ConnectionString = ConfigurationSecretValue.FromHandle( "Db", isOptional: true ) }, null );
+        b.ToString().ShouldContain( "| ConnectionString | `$SECRET?:Db` |" );
         b.Clear();
         ConfigurationModelMarkdown.AppendTable( b, d, new RootModel { ConnectionString = ConfigurationSecretValue.FromValue( "Password=P4ss" ) }, null );
         b.ToString().ShouldNotContain( "P4ss", customMessage: "A secret value is never written." );

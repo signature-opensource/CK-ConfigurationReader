@@ -74,9 +74,9 @@ public static class ConfigurationModelMarkdown
         }
         if( value is ConfigurationSecretValue secret )
         {
-            return secret.SecretName == null
-                    ? "*(secret)*"
-                    : secret.DevDefault != null ? $"`$SECRET:{secret.SecretName}` (with a development default)" : $"`$SECRET:{secret.SecretName}`";
+            if( secret.SecretName == null ) return "*(secret)*";
+            var handle = $"`{(secret.IsOptional ? ConfigurationSecret.OptionalHandleKey : ConfigurationSecret.HandleKey)}:{secret.SecretName}`";
+            return secret.HasDevDefault ? handle + " (with a development default)" : handle;
         }
         if( p.IsSecret ) return value == null ? "*(none)*" : "*(secret)*";
         // A nested model (or a list or a dictionary of them) is written as JSON: never when it holds a secret.
