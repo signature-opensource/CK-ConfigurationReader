@@ -3,8 +3,8 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="CK.Abstractions" Version="33.0.0-0.uc.5.ci.18" />
+    <PackageReference Include="CK.Abstractions" Version="33.0.0-0.uc.6" />
     <PackageReference Include="CK.Configuration" Version="3.0.0-0.uc.3" />
-    <PackageReference Include="CK.Globalization" Version="8.0.0-0.uc.5.ci.7" />
+    <PackageReference Include="CK.Globalization" Version="8.0.0-0.uc.6" />
   </ItemGroup>
 </Project>
