@@ -3,7 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="CK.CodeGen" Version="18.0.0-0.uc-linux.0.ci.7" />
+    <PackageReference Include="CK.CodeGen" Version="18.0.0-0.uc-linux" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CK.ConfigurationReader\CK.ConfigurationReader.csproj" />
