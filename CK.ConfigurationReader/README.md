@@ -53,8 +53,11 @@ public sealed class PasskeyConfiguration : IConfigurationModel
   (`"Schemes:*:ClientSecret"`): the App builder declares them wherever the model is read.
 - **A secret** is a property of type `ConfigurationSecretValue` (CK.Abstractions): the type says it, without an
   attribute. Read before the handles are resolved (the build reads the configuration files), it is a value or the name
-  of the secret of its handle (`{ "$SECRET": "<Name>" }`) that its consumer resolves or projects. At run time the
-  handles are resolved: it is a value.
+  of the secret of its handle (`{ "$SECRET": "<Name>" }` or the optional `{ "$SECRET?": "<Name>" }`, with its optional
+  development default `"$DEV_DEFAULT"`) that its consumer resolves or projects. At run time the handles are resolved: it
+  is a value. The model knows whether a handle is optional and whether it has a development default
+  (`IsOptional`, `HasDevDefault`), never the value of the default: it is applied where the configuration is resolved,
+  in development only. The markdown of a model says it the same way.
 - `IConfigurationModel.Validate( IConfigurationValidationContext )` (optional: it does nothing by default; the `Path` of
   the section, `Error`, `Warn`) checks what the types can't say. It has no service: it runs wherever the model is read. A
   model that can be specialized declares it `public virtual`, and an override calls the base one.

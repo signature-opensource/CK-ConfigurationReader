@@ -733,11 +733,18 @@ public static class ConfigurationModelReader
         {
             if( type == typeof( ConfigurationSecretValue ) )
             {
+                // The handle (or the optional one), and its optional development default (its value stays in the
+                // configuration: the model only knows that there is one).
                 var children = s.GetChildren().ToList();
-                if( children is [var h] && h.Key.Equals( ConfigurationSecret.HandleKey, StringComparison.OrdinalIgnoreCase )
-                    && ConfigurationSecret.IsValidName( h.Value ) )
+                var handles = children.Where( c => c.Key.Equals( ConfigurationSecret.HandleKey, StringComparison.OrdinalIgnoreCase )
+                                                   || c.Key.Equals( ConfigurationSecret.OptionalHandleKey, StringComparison.OrdinalIgnoreCase ) ).ToList();
+                var d = children.FirstOrDefault( c => ConfigurationSecret.IsDevDefaultKey( c.Key ) );
+                if( handles.Count == 1 && handles[0] is var h && ConfigurationSecret.IsValidName( h.Value )
+                    && children.Count == (d == null ? 1 : 2)
+                    && (d == null || d.Value != null) )
                 {
-                    value = ConfigurationSecretValue.FromHandle( h.Value );
+                    bool isOptional = h.Key.Equals( ConfigurationSecret.OptionalHandleKey, StringComparison.OrdinalIgnoreCase );
+                    value = ConfigurationSecretValue.FromHandle( h.Value, isOptional, hasDevDefault: d != null );
                     return true;
                 }
             }
@@ -805,6 +812,6 @@ public static class ConfigurationModelReader
                                             : t == typeof( TimeSpan )
                                                 ? "a time span (\"00:05:00\", \"1.00:00:00\")"
                                                 : t == typeof( ConfigurationSecretValue )
-                                                    ? $"a value or a secret handle {{ \"{ConfigurationSecret.HandleKey}\": \"<Name>\" }}"
+                                                    ? $"a value or a secret handle {{ \"{ConfigurationSecret.HandleKey}\": \"<Name>\" }} or {{ \"{ConfigurationSecret.OptionalHandleKey}\": \"<Name>\" }} (with an optional \"{ConfigurationSecret.DevDefaultKey}\")"
                                                     : $"a {t.Name}";
 }
