@@ -145,10 +145,10 @@ public class SealedSectionTests
         ConfigurationModelReader.IsReservedKey( "sealedsection" ).ShouldBeTrue();
         ConfigurationModelReader.IsReservedKey( "Defaults" ).ShouldBeTrue();
 
-        // Never a slot.
-        var root = Root( """{ "Local": { "SealedSection": true, "HttpEndpoint": true } }""" );
+        // Never a slot (a sealed section is in a "Defaults": read here as a section of its own).
+        var root = Root( """{ "Defaults": { "Local": { "SealedSection": true, "HttpEndpoint": true } } }""" );
         var c = Collector();
-        ConfigurationModelReader.TryRead<PartyModel>( root, "Local", c, allowDefaults: true, out var party ).ShouldBeTrue();
+        ConfigurationModelReader.TryRead<PartyModel>( root.GetRequiredSection( "Defaults" ), "Local", c, allowDefaults: false, out var party ).ShouldBeTrue();
         party.ShouldNotBeNull().Features.Keys.ShouldBe( ["HttpEndpoint"] );
 
         // The JSON Schema accepts it in every object.
@@ -156,6 +156,24 @@ public class SealedSectionTests
         TestHelper.Monitor.Info( schema.ToJsonString() );
         schema["properties"]!["SealedSection"]!["type"]!.GetValue<string>().ShouldBe( "boolean" );
         schema["properties"]!["Names"]!["properties"]!["SealedSection"].ShouldNotBeNull();
+    }
+
+    [Test]
+    public void a_SealedSection_outside_a_Defaults_seals_nothing_and_is_an_error()
+    {
+        // Nothing is nearer than the own section of the reader: only a section of a "Defaults" can be sealed.
+        foreach( var value in new[] { "true", "false" } )
+        {
+            var root = Root( $$"""{ "Local": { "HttpEndpoint": { "Port": 2, "SealedSection": {{value}} } } }""" );
+            var c = Collector();
+            ConfigurationModelReader.TryRead<EndpointModel>( root.GetSection( "Local" ), "HttpEndpoint", c, allowDefaults: true, out _ ).ShouldBeFalse();
+            Errors( c ).ShouldBe( ["'AppIdentity:Local:HttpEndpoint:SealedSection' seals nothing: only a section of a \"Defaults\" can be sealed (a nearer level can't redefine it)."] );
+        }
+        // A nested section of the own section neither.
+        var nested = Root( """{ "Local": { "Mixer": { "Names": { "X": "x", "SealedSection": true } } } }""" );
+        var collector = Collector();
+        ConfigurationModelReader.TryRead<MixerModel>( nested.GetSection( "Local" ), "Mixer", collector, allowDefaults: true, out _ ).ShouldBeFalse();
+        Errors( collector ).ShouldBe( ["'AppIdentity:Local:Mixer:Names:SealedSection' seals nothing: only a section of a \"Defaults\" can be sealed (a nearer level can't redefine it)."] );
     }
 
     [Test]

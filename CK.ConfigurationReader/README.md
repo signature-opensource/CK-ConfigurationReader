@@ -187,11 +187,13 @@ It is not modeled: a value is looked up where a section is read.
 
 ## The sealed sections
 
-`"SealedSection": true` seals a section: a nearer level can't redefine it. A section or a value at the same path in a
-nearer level (the own section, a nearer `"Defaults"`) is an error, a value included (below a sealed `"HttpEndpoint"`,
-`"HttpEndpoint": false` is an error: the declaration is final, its activation included); the farther levels still
-combine with it. Its target: what a `"Defaults"` seals, a dynamic party (the instance of an opened template, a tenant
-created at run time) can't change.
+`"SealedSection": true` seals a section of a `"Defaults"`: a nearer level can't redefine it. A section or a value at the
+same path in a nearer level (the own section, a nearer `"Defaults"`) is an error, a value included (below a sealed
+`"HttpEndpoint"`, `"HttpEndpoint": false` is an error: the declaration is final, its activation included); the farther
+levels still combine with it. Its target: what a `"Defaults"` seals, a dynamic party (the instance of an opened
+template, a tenant created at run time) can't change. Only a section of a `"Defaults"` can be sealed: anywhere else
+(the own section, where nothing is nearer) `"SealedSection"` seals nothing and is an error, whatever its value; on the
+`"Defaults"` itself too (a bag of values, not a section that a level reads).
 
 ```json
 "Defaults": {

@@ -20,9 +20,10 @@ namespace CK.Core;
 ///   (a <c>"Defaults"</c>) is found by the <see cref="ConfigurationAccessTracker"/> at the end of the readings, once.
 ///   <c>"Defaults"</c> is a reserved key at any level: never a model key, never unknown, never a slot.</item>
 ///   <item><b>A sealed section</b> (<c>"SealedSection": true</c>, <see cref="SealedSectionKey"/>, a reserved key at any
-///   level too) can't be redefined by a nearer level: a section or a value at the same path in a nearer level (the own
-///   section, a nearer <c>"Defaults"</c>) is an error (see <see cref="CheckSealedSections"/>). The farther levels still
-///   combine with it.</item>
+///   level too) of a <c>"Defaults"</c> can't be redefined by a nearer level: a section or a value at the same path in a
+///   nearer level (the own section, a nearer <c>"Defaults"</c>) is an error (see <see cref="CheckSealedSections"/>). The
+///   farther levels still combine with it. Elsewhere (nothing is nearer than the own section) it seals nothing: an
+///   error.</item>
 ///   <item><b>The slots</b> (<see cref="ConfigurationSectionKindsAttribute"/>) of a model receive the keys of its own section that it
 ///   doesn't describe: they are not unknown, the owner of the model reads them.</item>
 ///   <item><b>The entries</b> (<see cref="ConfigurationEntriesAttribute"/>) of a model are the keys of its section that it
@@ -37,9 +38,10 @@ namespace CK.Core;
 public static class ConfigurationModelReader
 {
     /// <summary>
-    /// The reserved key that seals a section: <c>"SealedSection": true</c> forbids any redefinition of the section by a
-    /// nearer level (see <see cref="CheckSealedSections"/>). Like <see cref="ConfigurationSectionExtension.DefaultsKey"/>,
-    /// it is reserved at any level: never a model key, a slot or an entry.
+    /// The reserved key that seals a section of a <c>"Defaults"</c>: <c>"SealedSection": true</c> forbids any redefinition
+    /// of the section by a nearer level (see <see cref="CheckSealedSections"/>). Like
+    /// <see cref="ConfigurationSectionExtension.DefaultsKey"/>, it is reserved at any level: never a model key, a slot or
+    /// an entry. Outside a <c>"Defaults"</c> it is an error (it seals nothing).
     /// </summary>
     public const string SealedSectionKey = "SealedSection";
 
@@ -283,7 +285,9 @@ public static class ConfigurationModelReader
     /// Checks the sealed sections of the levels of a section (the nearest first): a level whose
     /// <see cref="SealedSectionKey"/> is true can't be redefined by a nearer level; a section or a value at the same path
     /// in a nearer level (a value counts: the declaration is final, its activation included) is an error. A
-    /// <see cref="SealedSectionKey"/> that is not a boolean is an error. The checked keys are accessed for the tracker.
+    /// <see cref="SealedSectionKey"/> that is not a boolean is an error, and so is one on a level that is not in a
+    /// <c>"Defaults"</c> (the own section: nothing is nearer, it seals nothing). The checked keys are accessed for the
+    /// tracker.
     /// <para>
     /// The readings of this reader check the levels of every section they read; a hand reader checks them with
     /// <see cref="GetSectionAndDefaults"/> and a collector, or with this method.
@@ -304,6 +308,12 @@ public static class ConfigurationModelReader
         {
             if( levels[i]?.TryGetSection( SealedSectionKey ) is not { } seal ) continue;
             tracker?.Track( seal );
+            if( !IsInDefaults( levels[i]!.Path ) )
+            {
+                collector.Error( $"'{seal.Path}' seals nothing: only a section of a \"{ConfigurationSectionExtension.DefaultsKey}\" can be sealed (a nearer level can't redefine it)." );
+                success = false;
+                continue;
+            }
             if( !bool.TryParse( seal.Value, out var isSealed ) )
             {
                 collector.Error( $"'{seal.Path}' must be true or false." );
@@ -321,6 +331,17 @@ public static class ConfigurationModelReader
             }
         }
         return success;
+
+        // A section of a "Defaults": one of its ancestors is a "Defaults" (the "Defaults" itself is a bag, not a section).
+        static bool IsInDefaults( string path )
+        {
+            var segments = path.Split( ':' );
+            for( int i = 0; i < segments.Length - 1; ++i )
+            {
+                if( segments[i].Equals( ConfigurationSectionExtension.DefaultsKey, StringComparison.OrdinalIgnoreCase ) ) return true;
+            }
+            return false;
+        }
     }
 
     /// <summary>
