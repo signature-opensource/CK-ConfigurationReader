@@ -167,7 +167,7 @@ public static class ConfigurationModelSchema
     static JsonObject SealedSectionSchema() => new JsonObject
     {
         ["type"] = "boolean",
-        ["description"] = "True to seal this section: a nearer level (the own section, a nearer \"Defaults\") can't redefine it.",
+        ["description"] = "In a \"Defaults\" only: true to seal this section, a nearer level (the own section, a nearer \"Defaults\") can't redefine it.",
         ["x-ck-sealedSection"] = true
     };
 
