@@ -34,7 +34,9 @@ public sealed class PasskeyConfiguration : IConfigurationModel
   model itself (see [The configuration of a type](#the-configuration-of-a-type)).
 - **The keys** are the public instance properties with a setter or an `init` accessor, declared by the class or inherited
   from its base classes: a `required` one is required, a nullable one is optional, an initializer is the default. A
-  get-only property is a derived member.
+  model that others than its reader create (a configurable real object: the engine creates it, then it receives its
+  values) can't use `required` (the C# rule wants the code that writes `new` to set it): its property is
+  `[ConfigurationRequired]`, which says the same to the reader. A get-only property is a derived member.
 - **A property** is a basic value (string, bool, int, long, double, decimal, an enum by name, `TimeSpan`, `Guid`, `Uri`),
   a nested model, a list (an array, `IReadOnlyList<T>`, `IReadOnlyCollection<T>`, `IEnumerable<T>`) of values or models,
   a dictionary by name of models or of values (`IReadOnlyDictionary<string, T>`, `IDictionary`, `Dictionary`), or an opaque
@@ -78,7 +80,8 @@ required, nullable, default value, metadata and the summary of their Xml documen
 - **As code**, at run time: the engine that creates a modeled object generates its description and its creation with
   [CK.ConfigurationReader.Engine](../CK.ConfigurationReader.Engine/README.md). The model is created without reflection: an
   `[UnsafeAccessor]` calls its constructor and the `init` setters of the read properties, on the class that declares them
-  (the others keep their initializer). The `required` members are checked by the reader, never by a constructor.
+  (the others keep their initializer). The `required` (and `[ConfigurationRequired]`) members are checked by the
+  reader, never by a constructor.
 
 A project that declares a model needs nothing but this package (no analyzer, no `partial`).
 

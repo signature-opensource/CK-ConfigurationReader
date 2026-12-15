@@ -92,6 +92,21 @@ public sealed class RootModel : IConfigurationModel
 }
 
 /// <summary>
+/// A model that others than its reader create (a configurable real object: <c>new</c> without its values): its required
+/// keys are declared by the attribute, not by the C# keyword.
+/// </summary>
+public sealed class CreatedByOthersModel : IConfigurationModel
+{
+    [ConfigurationRequired]
+    public ConfigurationSecretValue ConnectionString { get; init; }
+
+    [ConfigurationRequired]
+    public string Name { get; init; } = "";
+
+    public bool Flag { get; init; }
+}
+
+/// <summary>
 /// A property type that is not supported.
 /// </summary>
 public sealed class UnsupportedModel : IConfigurationModel

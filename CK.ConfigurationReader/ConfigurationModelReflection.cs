@@ -256,7 +256,9 @@ static class ConfigurationModelReflection
                                                             kind,
                                                             valueType,
                                                             nested,
-                                                            p.IsDefined( typeof( RequiredMemberAttribute ), inherit: false ),
+                                                            // The C# required keyword, or the attribute (a model created by others than its reader).
+                                                            p.IsDefined( typeof( RequiredMemberAttribute ), inherit: false )
+                                                            || p.IsDefined( typeof( ConfigurationRequiredAttribute ), inherit: false ),
                                                             isNullable,
                                                             hasDefault,
                                                             p.GetCustomAttribute<ConfigurationLevelAttribute>()?.Level ?? ConfigurationLevel.Init,

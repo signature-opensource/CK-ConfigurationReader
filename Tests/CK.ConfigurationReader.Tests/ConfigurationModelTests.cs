@@ -72,6 +72,33 @@ public class ConfigurationModelTests
         error.ShouldContain( "only a secret (a ConfigurationSecretValue) has a development default" );
     }
 
+    [Test]
+    public void a_model_created_by_others_declares_its_required_keys_with_the_attribute()
+    {
+        // Created with new, without its values (the engine creates a configurable real object this way).
+        var created = new CreatedByOthersModel();
+        created.Name.ShouldBe( "" );
+
+        var d = ConfigurationModelDescription.Get( typeof( CreatedByOthersModel ) );
+        d.Find( "ConnectionString" )!.IsRequired.ShouldBeTrue();
+        d.Find( "Name" )!.IsRequired.ShouldBeTrue();
+        d.Find( "Flag" )!.IsRequired.ShouldBeFalse();
+        // A required secret is not optional: the builder writes "$SECRET".
+        d.GetSecrets().ShouldBe( [new ConfigurationSecretPath( "ConnectionString", false, null )] );
+        var schema = ConfigurationModelSchema.ToJsonSchema( d );
+        schema["required"]!.AsArray().Select( n => n!.GetValue<string>() ).ShouldBe( ["ConnectionString", "Name"] );
+
+        var c = Collector();
+        ConfigurationModelReader.TryRead<CreatedByOthersModel>( Section( "M", """{ "Flag": true }""" ), "M", c, out _ ).ShouldBeFalse();
+        Errors( c ).ShouldBe( ["'M:ConnectionString' is required.", "'M:Name' is required."] );
+
+        c = Collector();
+        ConfigurationModelReader.TryRead<CreatedByOthersModel>( Section( "M", """{ "ConnectionString": { "$SECRET": "Back:Db" }, "Name": "N" }""" ), "M", c, out var m )
+            .ShouldBeTrue( string.Join( ", ", Errors( c ) ) );
+        m!.ConnectionString.SecretName.ShouldBe( "Back:Db" );
+        m.Name.ShouldBe( "N" );
+    }
+
     sealed class NotASecretWithDevDefault : IConfigurationModel
     {
         [ConfigurationDevDefault( "x" )]
