@@ -244,7 +244,7 @@ static class ConfigurationModelReflection
             var m = modelType;
             nested = () => { lock( _lock ) return _cache[m].D!; };
         }
-        var devDefault = p.GetCustomAttribute<ConfigurationDevDefaultAttribute>()?.Template;
+        var devDefault = GetDevDefault( p );
         if( devDefault != null && valueType != typeof( ConfigurationSecretValue ) )
         {
             error = $"The property '{p.Name}' of the configuration model '{model.FullName}' has a [ConfigurationDevDefault]: only a secret (a ConfigurationSecretValue) has a development default.";
@@ -337,6 +337,22 @@ static class ConfigurationModelReflection
 
     // The <summary> of a member in the Xml documentation file next to the assembly, as plain text: a code reference is
     // its leaf name, <c> and <code> become ` markers, the other tags are removed, the white spaces are collapsed.
+    // The [ConfigurationDevDefault] is read by its name: the catalog of the configurator reads the models of an older
+    // CK.Abstractions (the one of the profile) that doesn't have it.
+    static string? GetDevDefault( PropertyInfo p )
+    {
+        foreach( var a in p.GetCustomAttributesData() )
+        {
+            if( a.AttributeType.FullName == "CK.Core.ConfigurationDevDefaultAttribute"
+                && a.ConstructorArguments.Count == 1
+                && a.ConstructorArguments[0].Value is string template )
+            {
+                return template;
+            }
+        }
+        return null;
+    }
+
     static string? GetDocumentation( Assembly a, string memberId )
     {
         if( !_docs.TryGetValue( a, out var doc ) )
