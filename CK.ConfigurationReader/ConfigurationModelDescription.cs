@@ -172,11 +172,38 @@ public sealed class ConfigurationModelDescription
     /// dictionary is <c>*</c> (the patterns of the configuration paths): <c>"Schemes:*:ClientSecret"</c>.
     /// </summary>
     /// <returns>The patterns of the secrets.</returns>
-    public IEnumerable<string> GetSecretPaths()
+    public IEnumerable<string> GetSecretPaths() => GetSecrets().Select( s => s.Path );
+
+    /// <summary>
+    /// Gets the secrets (<see cref="ConfigurationPropertyDescription.IsSecret"/>) of the model, its nested models included:
+    /// their paths as <see cref="GetSecretPaths"/>, whether they may be missing (a nullable property: the builder writes an
+    /// optional handle) and the template of their development default (<see cref="ConfigurationDevDefaultAttribute"/>).
+    /// </summary>
+    /// <returns>The secrets.</returns>
+    public IReadOnlyList<ConfigurationSecretPath> GetSecrets()
     {
-        var paths = new List<string>();
-        Collect( this, null, paths, secrets: true, 0 );
-        return paths;
+        var secrets = new List<ConfigurationSecretPath>();
+        CollectSecrets( this, null, secrets, 0 );
+        return secrets;
+
+        static void CollectSecrets( ConfigurationModelDescription d, string? path, List<ConfigurationSecretPath> secrets, int depth )
+        {
+            // A model that contains itself is a tree of unknown depth: its first levels only.
+            if( depth > 8 ) return;
+            foreach( var p in d.Properties )
+            {
+                var key = p.Kind == ConfigurationPropertyKind.Entries ? "*" : p.Name;
+                var propertyPath = path == null ? key : $"{path}:{key}";
+                if( p.IsSecret )
+                {
+                    // A secret is each item: an item of a list or a dictionary is required.
+                    var itemPath = ItemPath( p, propertyPath );
+                    secrets.Add( new ConfigurationSecretPath( itemPath, p.Kind == ConfigurationPropertyKind.Value && p.IsNullable, p.DevDefault ) );
+                    continue;
+                }
+                if( p.Model != null ) CollectSecrets( p.Model, ItemPath( p, propertyPath ), secrets, depth + 1 );
+            }
+        }
     }
 
     /// <summary>
@@ -188,35 +215,31 @@ public sealed class ConfigurationModelDescription
     public IEnumerable<string> GetPerDeploymentPaths()
     {
         var paths = new List<string>();
-        Collect( this, null, paths, secrets: false, 0 );
+        Collect( this, null, paths, 0 );
         return paths;
-    }
 
-    static void Collect( ConfigurationModelDescription d, string? path, List<string> paths, bool secrets, int depth )
-    {
-        // A model that contains itself is a tree of unknown depth: its first levels only.
-        if( depth > 8 ) return;
-        foreach( var p in d.Properties )
+        static void Collect( ConfigurationModelDescription d, string? path, List<string> paths, int depth )
         {
-            // An entry is a key of the section itself: the entries property is no key.
-            var key = p.Kind == ConfigurationPropertyKind.Entries ? "*" : p.Name;
-            var propertyPath = path == null ? key : $"{path}:{key}";
-            if( secrets ? p.IsSecret : p.IsPerDeployment )
+            // A model that contains itself is a tree of unknown depth: its first levels only.
+            if( depth > 8 ) return;
+            foreach( var p in d.Properties )
             {
-                // A secret is each item; a value per deployment is the whole property.
-                paths.Add( secrets ? ItemPath( p, propertyPath ) : propertyPath );
-                if( secrets ) continue;
+                // An entry is a key of the section itself: the entries property is no key.
+                var key = p.Kind == ConfigurationPropertyKind.Entries ? "*" : p.Name;
+                var propertyPath = path == null ? key : $"{path}:{key}";
+                // A value per deployment is the whole property.
+                if( p.IsPerDeployment ) paths.Add( propertyPath );
+                if( p.Model != null ) Collect( p.Model, ItemPath( p, propertyPath ), paths, depth + 1 );
             }
-            if( p.Model != null ) Collect( p.Model, ItemPath( p, propertyPath ), paths, secrets, depth + 1 );
         }
-
-        static string ItemPath( ConfigurationPropertyDescription p, string propertyPath ) => p.Kind switch
-        {
-            ConfigurationPropertyKind.List => $"{propertyPath}:[*]",
-            ConfigurationPropertyKind.Dictionary => $"{propertyPath}:*",
-            _ => propertyPath
-        };
     }
+
+    static string ItemPath( ConfigurationPropertyDescription p, string propertyPath ) => p.Kind switch
+    {
+        ConfigurationPropertyKind.List => $"{propertyPath}:[*]",
+        ConfigurationPropertyKind.Dictionary => $"{propertyPath}:*",
+        _ => propertyPath
+    };
 
     internal object Create( ConfigurationModelValues values ) => _create( values );
 
@@ -281,6 +304,7 @@ public sealed class ConfigurationPropertyDescription
     /// <param name="defaultValue">The default value of the property (its initializer), when it is a basic value: for the JSON Schema.</param>
     /// <param name="isNoDefaults">Whether the property is read on the owner's own section only (<see cref="ConfigurationNoDefaultsAttribute"/>).</param>
     /// <param name="sectionKinds">The kinds of a <see cref="ConfigurationPropertyKind.SectionKinds"/> property (<see cref="ConfigurationSectionKindsAttribute.Kinds"/>).</param>
+    /// <param name="devDefault">The template of the development default of a secret (<see cref="ConfigurationDevDefaultAttribute"/>): for the tools.</param>
     public ConfigurationPropertyDescription( string name,
                                              ConfigurationPropertyKind kind,
                                              Type? valueType,
@@ -296,8 +320,11 @@ public sealed class ConfigurationPropertyDescription
                                              Func<object, object>? createCollection = null,
                                              object? defaultValue = null,
                                              bool isNoDefaults = false,
-                                             IReadOnlyList<string>? sectionKinds = null )
+                                             IReadOnlyList<string>? sectionKinds = null,
+                                             string? devDefault = null )
     {
+        Throw.CheckArgument( "Only a secret has a development default.", devDefault == null || isSecret );
+        DevDefault = devDefault;
         IsNoDefaults = isNoDefaults;
         if( kind == ConfigurationPropertyKind.SectionKinds )
         {
@@ -381,6 +408,12 @@ public sealed class ConfigurationPropertyDescription
     public bool IsPerDeployment { get; }
 
     /// <summary>
+    /// Gets the template of the development default of a secret (<see cref="ConfigurationDevDefaultAttribute"/> on the
+    /// property), for the tools (the builder writes it for a handle that has none): not at run time.
+    /// </summary>
+    public string? DevDefault { get; }
+
+    /// <summary>
     /// Gets whether the property is read on the owner's own section only, never from the levels above it
     /// (<see cref="ConfigurationNoDefaultsAttribute"/> on the property): a value in a level above is an error.
     /// </summary>
@@ -455,3 +488,11 @@ public sealed class ConfigurationModelValues
     /// <returns>The value.</returns>
     public object? this[int index] => _values[index];
 }
+
+/// <summary>
+/// A secret of a configuration model (see <see cref="ConfigurationModelDescription.GetSecrets"/>).
+/// </summary>
+/// <param name="Path">The path of the secret in the section of the model (patterns: <c>*</c> for an entry, <c>[*]</c> for an item).</param>
+/// <param name="IsOptional">Whether the secret may be missing: a nullable property (the builder writes an optional handle).</param>
+/// <param name="DevDefault">The template of its development default (<see cref="ConfigurationDevDefaultAttribute"/>), if any.</param>
+public sealed record ConfigurationSecretPath( string Path, bool IsOptional, string? DevDefault );

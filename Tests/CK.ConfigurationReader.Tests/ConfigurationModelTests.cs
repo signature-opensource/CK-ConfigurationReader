@@ -59,6 +59,26 @@ public class ConfigurationModelTests
     }
 
     [Test]
+    public void a_nullable_secret_is_optional_and_a_secret_may_have_the_template_of_its_development_default()
+    {
+        var root = ConfigurationModelDescription.Get( typeof( RootModel ) );
+        root.GetSecrets().ShouldBe( [new ConfigurationSecretPath( "Schemes:*:ClientSecret", true, null ),
+                                     new ConfigurationSecretPath( "ConnectionString", true, "Server=.;Database={Domain}_{AppContext};Integrated Security=True" ),
+                                     // An item of a dictionary is required.
+                                     new ConfigurationSecretPath( "Databases:*", false, null )] );
+        var schema = ConfigurationModelSchema.ToJsonSchema( root );
+        schema["properties"]!["ConnectionString"]!["x-ck-devDefault"]!.GetValue<string>().ShouldBe( "Server=.;Database={Domain}_{AppContext};Integrated Security=True" );
+        ConfigurationModelDescription.TryGet( typeof( NotASecretWithDevDefault ), out _, out var error ).ShouldBeFalse();
+        error.ShouldContain( "only a secret (a ConfigurationSecretValue) has a development default" );
+    }
+
+    sealed class NotASecretWithDevDefault : IConfigurationModel
+    {
+        [ConfigurationDevDefault( "x" )]
+        public string? Name { get; init; }
+    }
+
+    [Test]
     public void a_model_is_read_and_its_defaults_kept()
     {
         var c = Collector();

@@ -50,7 +50,9 @@ public sealed class PasskeyConfiguration : IConfigurationModel
 - **The metadata** are attributes of the properties (CK.Abstractions): the level, `[Compile]`, `[Init]` (the
   default) or `[Run]`, then `[ConfigurationPerDeployment]` (each deployment writes the value).
   `GetSecretPaths()` and `GetPerDeploymentPaths()` of a description give their paths in the section of the model
-  (`"Schemes:*:ClientSecret"`): the App builder declares them wherever the model is read.
+  (`"Schemes:*:ClientSecret"`): the App builder declares them wherever the model is read. `GetSecrets()` adds whether
+  a secret may be missing (a nullable property: the builder writes an optional handle) and the template of its
+  development default (`[ConfigurationDevDefault]`, `DevDefault` of the property, for the tools only).
 - **A secret** is a property of type `ConfigurationSecretValue` (CK.Abstractions): the type says it, without an
   attribute. Read before the handles are resolved (the build reads the configuration files), it is a value or the name
   of the secret of its handle (`{ "$SECRET": "<Name>" }` or the optional `{ "$SECRET?": "<Name>" }`, with its optional
@@ -252,7 +254,7 @@ an object per model, of type `["object", "boolean"]` (its section may be `true` 
 `"Defaults"` object, `x-ck-defaults`; every object accepts `"SealedSection": boolean`), the nested models in `$defs`, the lists
 as arrays (a list of values also accepts a string), the dictionaries as objects of models or of values
 (`additionalProperties`), an opaque property as a
-`$ref` to its schema, the default value of a basic value as its `default`. The CK vocabulary (annotations): `x-ck-level` (when not `Init`), `x-ck-secret`,
+`$ref` to its schema, the default value of a basic value as its `default`. The CK vocabulary (annotations): `x-ck-level` (when not `Init`), `x-ck-secret`, `x-ck-devDefault` (the template of a development default),
 `x-ck-perDeployment`, `x-ck-format` (`"timespan"` on a `TimeSpan` string: the .NET syntax `"00:05:00"`, not the ISO 8601
 `duration` of JSON Schema).
 

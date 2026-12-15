@@ -76,6 +76,7 @@ public static class ConfigurationModelSchema
             if( p.DefaultValue != null ) s["default"] = ToJson( p.DefaultValue );
             if( p.Level != ConfigurationLevel.Init ) s["x-ck-level"] = p.Level.ToString();
             if( p.IsSecret ) s["x-ck-secret"] = true;
+            if( p.DevDefault != null ) s["x-ck-devDefault"] = p.DevDefault;
             if( p.IsPerDeployment ) s["x-ck-perDeployment"] = true;
             if( p.IsNoDefaults ) s["x-ck-noDefaults"] = true;
             properties[p.Name] = s;

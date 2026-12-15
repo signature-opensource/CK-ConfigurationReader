@@ -244,6 +244,12 @@ static class ConfigurationModelReflection
             var m = modelType;
             nested = () => { lock( _lock ) return _cache[m].D!; };
         }
+        var devDefault = p.GetCustomAttribute<ConfigurationDevDefaultAttribute>()?.Template;
+        if( devDefault != null && valueType != typeof( ConfigurationSecretValue ) )
+        {
+            error = $"The property '{p.Name}' of the configuration model '{model.FullName}' has a [ConfigurationDevDefault]: only a secret (a ConfigurationSecretValue) has a development default.";
+            return false;
+        }
         var current = p.GetValue( prototype );
         bool hasDefault = current != null && !(p.PropertyType.IsValueType && current.Equals( Activator.CreateInstance( p.PropertyType ) ));
         description = new ConfigurationPropertyDescription( p.Name,
@@ -262,7 +268,8 @@ static class ConfigurationModelReflection
                                                             GetDocumentation( p.DeclaringType!.Assembly, "P:" + DocName( p.DeclaringType ) + "." + p.Name ),
                                                             createCollection,
                                                             kind == ConfigurationPropertyKind.Value && hasDefault ? current : null,
-                                                            p.IsDefined( typeof( ConfigurationNoDefaultsAttribute ), inherit: false ) );
+                                                            p.IsDefined( typeof( ConfigurationNoDefaultsAttribute ), inherit: false ),
+                                                            devDefault: devDefault );
         return true;
     }
 

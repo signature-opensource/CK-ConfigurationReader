@@ -85,6 +85,7 @@ public sealed class RootModel : IConfigurationModel
     [ConfigurationSchema( "https://json.schemastore.org/appsettings.json#/definitions/kestrel" )]
     public IConfiguration? Kestrel { get; init; }
 
+    [ConfigurationDevDefault( "Server=.;Database={Domain}_{AppContext};Integrated Security=True" )]
     public ConfigurationSecretValue? ConnectionString { get; init; }
 
     public IReadOnlyDictionary<string, ConfigurationSecretValue> Databases { get; init; } = new Dictionary<string, ConfigurationSecretValue>();
