@@ -88,6 +88,20 @@ public class ConfigurationModelMarkdownTests
         text.ShouldNotContain( "Count" );
     }
 
+    [TestCase( """{ "Frontier": "Editor" }""", """`"Editor"`""" )]
+    [TestCase( """{ "Frontier": [ "*, A", "B" ] }""", """`["*, A","B"]`""" )]
+    [TestCase( """{ "Frontier": { "Types": [ "*, A" ], "ExcludedTypes": [ "A.X, A" ] } }""", """`{"Types":["*, A"],"ExcludedTypes":["A.X, A"]}`""" )]
+    public void an_opaque_section_is_written_as_its_JSON( string json, string expected )
+    {
+        // An opaque section is not a model: written as JSON, it would be the section object (its key, its path, its value).
+        var root = ImmutableConfigurationSection.CreateFromJson( "Root", json );
+        var c = new UserMessageCollector( new CurrentCultureInfo( new TranslationService(), NormalizedCultureInfo.CodeDefault ) );
+        ConfigurationModelReader.TryRead<OpaqueModel>( [root], "Root", c, out var model ).ShouldBeTrue();
+        var b = new StringBuilder();
+        ConfigurationModelMarkdown.AppendTable( b, ConfigurationModelDescription.Get( typeof( OpaqueModel ) ), model.ShouldNotBeNull(), null );
+        b.ToString().ShouldContain( $"| Frontier | {expected} |" );
+    }
+
     [Test]
     public void the_slots_of_a_nested_model_are_their_keys()
     {

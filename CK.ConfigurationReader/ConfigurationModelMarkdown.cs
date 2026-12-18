@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -15,8 +16,8 @@ namespace CK.Core;
 /// </summary>
 public static class ConfigurationModelMarkdown
 {
-    // The slots of a nested model are their keys (not their sections).
-    static readonly JsonSerializerOptions _json = new JsonSerializerOptions { WriteIndented = false, Converters = { new SlotsConverter() } };
+    // The slots of a nested model are their keys (not their sections), an opaque section is its content.
+    static readonly JsonSerializerOptions _json = new JsonSerializerOptions { WriteIndented = false, Converters = { new SlotsConverter(), new SectionConverter() } };
 
     /// <summary>
     /// Writes the table of a model: one row per property, its value, "(default)" when the configuration doesn't write it.
@@ -107,6 +108,53 @@ public static class ConfigurationModelMarkdown
             writer.WriteStartArray();
             foreach( var k in value.Keys ) writer.WriteStringValue( IsOff( value, k ) ? $"{k} (off)" : k );
             writer.WriteEndArray();
+        }
+    }
+
+    // An opaque section (an IConfiguration): its content as JSON, not the section object (its key, its path, its value).
+    // The values of a configuration are strings; children named "0", "1"... are an array.
+    sealed class SectionConverter : JsonConverter<IConfiguration>
+    {
+        public override bool CanConvert( Type typeToConvert ) => typeof( IConfiguration ).IsAssignableFrom( typeToConvert );
+
+        public override IConfiguration Read( ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options ) => throw new NotSupportedException();
+
+        public override void Write( Utf8JsonWriter writer, IConfiguration value, JsonSerializerOptions options ) => WriteContent( writer, value );
+
+        static void WriteContent( Utf8JsonWriter writer, IConfiguration c )
+        {
+            var children = c.GetChildren().ToList();
+            if( children.Count == 0 )
+            {
+                if( c is IConfigurationSection { Value: string v } ) writer.WriteStringValue( v );
+                else writer.WriteNullValue();
+            }
+            else if( IsArray( children ) )
+            {
+                writer.WriteStartArray();
+                foreach( var child in children.OrderBy( x => int.Parse( x.Key, CultureInfo.InvariantCulture ) ) ) WriteContent( writer, child );
+                writer.WriteEndArray();
+            }
+            else
+            {
+                writer.WriteStartObject();
+                foreach( var child in children )
+                {
+                    writer.WritePropertyName( child.Key );
+                    WriteContent( writer, child );
+                }
+                writer.WriteEndObject();
+            }
+        }
+
+        static bool IsArray( List<IConfigurationSection> children )
+        {
+            var indexes = new HashSet<int>();
+            foreach( var child in children )
+            {
+                if( !int.TryParse( child.Key, NumberStyles.None, CultureInfo.InvariantCulture, out var i ) || i >= children.Count || !indexes.Add( i ) ) return false;
+            }
+            return true;
         }
     }
 

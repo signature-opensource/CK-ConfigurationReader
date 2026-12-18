@@ -62,6 +62,14 @@ public sealed class SchemeModel : IConfigurationModel
 }
 
 /// <summary>
+/// An opaque section (the shape of the frontier of a Cris client: a string, a list or an object).
+/// </summary>
+public sealed class OpaqueModel : IConfigurationModel
+{
+    public ImmutableConfigurationSection? Frontier { get; init; }
+}
+
+/// <summary>
 /// The root model of the tests.
 /// </summary>
 public sealed class RootModel : IConfigurationModel
