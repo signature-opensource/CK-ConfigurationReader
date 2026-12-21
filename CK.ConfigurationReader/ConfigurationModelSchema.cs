@@ -30,7 +30,8 @@ namespace CK.Core;
 ///   <item>An opaque property is a <c>$ref</c> to its schema (an empty schema without one).</item>
 ///   <item>The CK vocabulary (annotations): <c>x-ck-level</c> (<c>"Compile"</c>, <c>"Init"</c>, <c>"Run"</c>),
 ///   <c>x-ck-secret</c> and <c>x-ck-perDeployment</c> (<c>true</c> when they apply), <c>x-ck-format</c> (the syntax of a
-///   string value that JSON Schema doesn't name: <c>"timespan"</c>).</item>
+///   string value that JSON Schema doesn't name: <c>"timespan"</c>, <c>"typeName"</c> for the items of a list of type
+///   names, a string being one of them).</item>
 /// </list>
 /// </summary>
 public static class ConfigurationModelSchema
@@ -127,6 +128,14 @@ public static class ConfigurationModelSchema
                 return Ref( p.Model!, defs );
             case ConfigurationPropertyKind.List:
                 if( p.Model != null ) return new JsonObject { ["type"] = "array", ["items"] = Ref( p.Model, defs ) };
+                if( p.IsTypeNames )
+                {
+                    // A string is one type name, never a comma separated list.
+                    return new JsonObject
+                    {
+                        ["anyOf"] = new JsonArray( new JsonObject { ["type"] = "array", ["items"] = TypeName() }, TypeName() )
+                    };
+                }
                 return new JsonObject
                 {
                     ["anyOf"] = new JsonArray( new JsonObject { ["type"] = "array", ["items"] = WriteValue( p.ValueType! ) },
@@ -157,6 +166,8 @@ public static class ConfigurationModelSchema
                 return p.SchemaUri != null ? new JsonObject { ["$ref"] = p.SchemaUri } : new JsonObject();
         }
     }
+
+    static JsonObject TypeName() => new JsonObject { ["type"] = "string", ["x-ck-format"] = "typeName" };
 
     static JsonObject DefaultsSchema() => new JsonObject
     {

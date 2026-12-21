@@ -149,6 +149,8 @@ public sealed class ConfigurationModelCodeWriter
                         // The default value is for the JSON Schema of the tools (built by reflection): not at run time.
                         .Append( ", " ).Append( createCollection )
                         .Append( p.IsNoDefaults ? ", isNoDefaults: true" : "" )
+                        // The reader needs it: a list of type names written as a string is one entry.
+                        .Append( p.IsTypeNames ? ", isTypeNames: true" : "" )
                         .Append( p.Kind == ConfigurationPropertyKind.SectionKinds
                                     ? $", sectionKinds: new string[] {{ {string.Join( ", ", p.SectionKinds.Select( k => Literal( k ) ) )} }}"
                                     : "" )

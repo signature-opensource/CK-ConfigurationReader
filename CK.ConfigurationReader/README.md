@@ -55,6 +55,8 @@ public sealed class PasskeyConfiguration : IConfigurationModel
   (`"Schemes:*:ClientSecret"`): the App builder declares them wherever the model is read. `GetSecrets()` adds whether
   a secret may be missing (a nullable property: the builder writes an optional handle) and the template of its
   development default (`[ConfigurationDevDefault]`, `DevDefault` of the property, for the tools only).
+  `[ConfigurationTypeNames]` on a list of strings says that it holds type names (`IsTypeNames`): written as a string, it
+  is one entry, never split on its commas (`"*, Acme"`); its JSON Schema marks the items (`x-ck-format: "typeName"`).
 - **A secret** is a property of type `ConfigurationSecretValue` (CK.Abstractions): the type says it, without an
   attribute. Read before the handles are resolved (the build reads the configuration files), it is a value or the name
   of the secret of its handle (`{ "$SECRET": "<Name>" }` or the optional `{ "$SECRET?": "<Name>" }`, with its optional

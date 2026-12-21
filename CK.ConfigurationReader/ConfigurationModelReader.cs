@@ -669,7 +669,11 @@ public static class ConfigurationModelReader
                 collector.Error( $"'{section.Path}' must be a list of sections." );
                 return null;
             }
-            foreach( var s in section.Value.Split( ',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries ) )
+            // A list of type names is never split: a type name has a comma ("*, Acme"), the string is one entry.
+            var texts = p.IsTypeNames
+                            ? (section.Value.Trim() is { Length: > 0 } one ? [one] : Array.Empty<string>())
+                            : section.Value.Split( ',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries );
+            foreach( var s in texts )
             {
                 if( TryConvert( s, p.ValueType!, out var v ) ) result.Add( v );
                 else

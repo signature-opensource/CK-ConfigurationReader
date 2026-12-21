@@ -542,3 +542,26 @@ public sealed class SealedSectionKeyModel : IConfigurationModel
 {
     public bool SealedSection { get; init; }
 }
+
+/// <summary>
+/// Lists of type names (<see cref="ConfigurationTypeNamesAttribute"/>) and a list of values.
+/// </summary>
+public sealed class TypeNamesModel : IConfigurationModel
+{
+    [ConfigurationTypeNames]
+    public IReadOnlyList<string> Types { get; init; } = [];
+
+    [ConfigurationTypeNames]
+    public IReadOnlyList<string>? ExcludedTypes { get; init; }
+
+    public IReadOnlyList<string> Cultures { get; init; } = [];
+}
+
+/// <summary>
+/// A [ConfigurationTypeNames] that is not on a list of strings.
+/// </summary>
+public sealed class BadTypeNamesModel : IConfigurationModel
+{
+    [ConfigurationTypeNames]
+    public IReadOnlyList<int> Numbers { get; init; } = [];
+}

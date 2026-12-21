@@ -250,6 +250,12 @@ static class ConfigurationModelReflection
             error = $"The property '{p.Name}' of the configuration model '{model.FullName}' has a [ConfigurationDevDefault]: only a secret (a ConfigurationSecretValue) has a development default.";
             return false;
         }
+        bool isTypeNames = HasAttribute( p, "CK.Core.ConfigurationTypeNamesAttribute" );
+        if( isTypeNames && (kind != ConfigurationPropertyKind.List || valueType != typeof( string ) || modelType != null) )
+        {
+            error = $"The property '{p.Name}' of the configuration model '{model.FullName}' has a [ConfigurationTypeNames]: only a list of strings holds type names.";
+            return false;
+        }
         var current = p.GetValue( prototype );
         bool hasDefault = current != null && !(p.PropertyType.IsValueType && current.Equals( Activator.CreateInstance( p.PropertyType ) ));
         description = new ConfigurationPropertyDescription( p.Name,
@@ -271,7 +277,8 @@ static class ConfigurationModelReflection
                                                             createCollection,
                                                             kind == ConfigurationPropertyKind.Value && hasDefault ? current : null,
                                                             p.IsDefined( typeof( ConfigurationNoDefaultsAttribute ), inherit: false ),
-                                                            devDefault: devDefault );
+                                                            devDefault: devDefault,
+                                                            isTypeNames: isTypeNames );
         return true;
     }
 
@@ -337,8 +344,6 @@ static class ConfigurationModelReflection
     // The documentation identifier of a type: its full name, a nested type with a dot.
     static string DocName( Type t ) => t.FullName!.Replace( '+', '.' );
 
-    // The <summary> of a member in the Xml documentation file next to the assembly, as plain text: a code reference is
-    // its leaf name, <c> and <code> become ` markers, the other tags are removed, the white spaces are collapsed.
     // The [ConfigurationDevDefault] is read by its name: the catalog of the configurator reads the models of an older
     // CK.Abstractions (the one of the profile) that doesn't have it.
     static string? GetDevDefault( PropertyInfo p )
@@ -355,6 +360,12 @@ static class ConfigurationModelReflection
         return null;
     }
 
+    // The [ConfigurationTypeNames] is read by its name, as the [ConfigurationDevDefault]: an older CK.Abstractions doesn't
+    // have it.
+    static bool HasAttribute( PropertyInfo p, string fullName ) => p.GetCustomAttributesData().Any( a => a.AttributeType.FullName == fullName );
+
+    // The <summary> of a member in the Xml documentation file next to the assembly, as plain text: a code reference is
+    // its leaf name, <c> and <code> become ` markers, the other tags are removed, the white spaces are collapsed.
     static string? GetDocumentation( Assembly a, string memberId )
     {
         if( !_docs.TryGetValue( a, out var doc ) )

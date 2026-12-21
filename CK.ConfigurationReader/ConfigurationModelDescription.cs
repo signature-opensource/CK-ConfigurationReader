@@ -305,6 +305,7 @@ public sealed class ConfigurationPropertyDescription
     /// <param name="isNoDefaults">Whether the property is read on the owner's own section only (<see cref="ConfigurationNoDefaultsAttribute"/>).</param>
     /// <param name="sectionKinds">The kinds of a <see cref="ConfigurationPropertyKind.SectionKinds"/> property (<see cref="ConfigurationSectionKindsAttribute.Kinds"/>).</param>
     /// <param name="devDefault">The template of the development default of a secret (<see cref="ConfigurationDevDefaultAttribute"/>): for the tools.</param>
+    /// <param name="isTypeNames">Whether the property is a list of type names (<see cref="ConfigurationTypeNamesAttribute"/>): a list of strings only.</param>
     public ConfigurationPropertyDescription( string name,
                                              ConfigurationPropertyKind kind,
                                              Type? valueType,
@@ -321,9 +322,13 @@ public sealed class ConfigurationPropertyDescription
                                              object? defaultValue = null,
                                              bool isNoDefaults = false,
                                              IReadOnlyList<string>? sectionKinds = null,
-                                             string? devDefault = null )
+                                             string? devDefault = null,
+                                             bool isTypeNames = false )
     {
         Throw.CheckArgument( "Only a secret has a development default.", devDefault == null || isSecret );
+        Throw.CheckArgument( "Only a list of strings holds type names.",
+                             !isTypeNames || (kind == ConfigurationPropertyKind.List && valueType == typeof( string ) && model == null) );
+        IsTypeNames = isTypeNames;
         DevDefault = devDefault;
         IsNoDefaults = isNoDefaults;
         if( kind == ConfigurationPropertyKind.SectionKinds )
@@ -418,6 +423,12 @@ public sealed class ConfigurationPropertyDescription
     /// (<see cref="ConfigurationNoDefaultsAttribute"/> on the property): a value in a level above is an error.
     /// </summary>
     public bool IsNoDefaults { get; }
+
+    /// <summary>
+    /// Gets whether the property is a list of type names (<see cref="ConfigurationTypeNamesAttribute"/> on a list of
+    /// strings): written as a string, it is one entry (a type name has a comma), never a comma separated list.
+    /// </summary>
+    public bool IsTypeNames { get; }
 
     /// <summary>
     /// Gets the kinds of the configurable types that fill the slots of a <see cref="ConfigurationPropertyKind.SectionKinds"/>
