@@ -23,7 +23,7 @@ public class EffectiveSectionTests
         public ConfigurationSecretValue? Password { get; init; }
         public Nested? Nested { get; init; }
         public IReadOnlyDictionary<string, Nested> Named { get; init; } = new Dictionary<string, Nested>();
-        [ConfigurationNoDefaults]
+        [ConfigurationDefaults( DefaultsMode.None )]
         public string? Address { get; init; }
     }
 

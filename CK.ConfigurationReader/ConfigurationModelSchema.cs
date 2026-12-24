@@ -31,7 +31,9 @@ namespace CK.Core;
 ///   <item>The CK vocabulary (annotations): <c>x-ck-level</c> (<c>"Compile"</c>, <c>"Init"</c>, <c>"Run"</c>),
 ///   <c>x-ck-secret</c> and <c>x-ck-perDeployment</c> (<c>true</c> when they apply), <c>x-ck-format</c> (the syntax of a
 ///   string value that JSON Schema doesn't name: <c>"timespan"</c>, <c>"typeName"</c> for the items of a list of type
-///   names, a string being one of them).</item>
+///   names, a string being one of them), <c>x-ck-noDefaults</c> (<c>true</c> on a property that a <c>"Defaults"</c> can't
+///   set) and <c>x-ck-nearestDefaults</c> (<c>true</c> on a model or a property that is taken whole from the nearest level
+///   that has it).</item>
 /// </list>
 /// </summary>
 public static class ConfigurationModelSchema
@@ -80,12 +82,14 @@ public static class ConfigurationModelSchema
             if( p.DevDefault != null ) s["x-ck-devDefault"] = p.DevDefault;
             if( p.IsPerDeployment ) s["x-ck-perDeployment"] = true;
             if( p.IsNoDefaults ) s["x-ck-noDefaults"] = true;
+            if( p.IsNearestDefaults ) s["x-ck-nearestDefaults"] = true;
             properties[p.Name] = s;
             if( p.IsRequired ) required.Add( p.Name );
         }
         if( d.CanHaveDefaults ) properties[ConfigurationSectionExtension.DefaultsKey] = DefaultsSchema();
         properties[ConfigurationModelReader.SealedSectionKey] = SealedSectionSchema();
         o["properties"] = properties;
+        if( d.IsNearestDefaults ) o["x-ck-nearestDefaults"] = true;
         if( required.Count > 0 ) o["required"] = required;
         if( d.Slots is { } slots )
         {

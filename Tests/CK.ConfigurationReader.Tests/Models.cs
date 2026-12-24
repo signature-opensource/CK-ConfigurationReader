@@ -271,13 +271,14 @@ public sealed class DerivedModel : BaseModel
 }
 
 /// <summary>
-/// A security setting read on the party only (<see cref="ConfigurationNoDefaultsAttribute"/>) next to a regular one.
+/// A security setting read on the party only (<see cref="DefaultsMode.None"/>) next to a regular one.
 /// </summary>
+[ConfigurationModel( Defaults = DefaultsMode.None )]
 public sealed class AnchorsModel : IConfigurationModel
 {
-    [ConfigurationNoDefaults]
     public IReadOnlyDictionary<string, string>? Anchors { get; init; }
 
+    [ConfigurationDefaults( DefaultsMode.MergeKeyByKey )]
     public int Days { get; init; } = 30;
 }
 
@@ -361,7 +362,7 @@ public sealed class ValidatingSetterModel : IConfigurationModel
 /// </summary>
 public sealed class PartyModel : IConfigurationModel
 {
-    [ConfigurationNoDefaults]
+    [ConfigurationDefaults( DefaultsMode.None )]
     public Uri? PublicUrl { get; init; }
 
     public string? DefaultAssembly { get; init; }
@@ -444,7 +445,7 @@ public sealed class ClientsModel : IConfigurationModel
     /// <summary>
     /// Gets the clients, by name.
     /// </summary>
-    [ConfigurationEntries, ConfigurationNoDefaults]
+    [ConfigurationEntries, ConfigurationDefaults( DefaultsMode.None )]
     public IReadOnlyDictionary<string, ClientModel> Clients { get; init; } = new Dictionary<string, ClientModel>();
 }
 

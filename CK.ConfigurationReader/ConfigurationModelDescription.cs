@@ -73,16 +73,19 @@ public sealed class ConfigurationModelDescription
     /// <param name="documentation">The summary of the model's Xml documentation (plain text), if any.</param>
     /// <param name="properties">The properties (the keys).</param>
     /// <param name="create">Creates a model from its read values.</param>
+    /// <param name="isNearestDefaults">Whether the nearest level that has the section gives all of it (see <see cref="IsNearestDefaults"/>).</param>
     public ConfigurationModelDescription( Type modelType,
                                           string? documentation,
                                           ImmutableArray<ConfigurationPropertyDescription> properties,
-                                          Func<ConfigurationModelValues, object> create )
+                                          Func<ConfigurationModelValues, object> create,
+                                          bool isNearestDefaults = false )
     {
         Throw.CheckNotNullArgument( modelType );
         Throw.CheckNotNullArgument( create );
         ModelType = modelType;
         Documentation = documentation;
         Properties = properties;
+        IsNearestDefaults = isNearestDefaults;
         _create = create;
     }
 
@@ -95,6 +98,13 @@ public sealed class ConfigurationModelDescription
     /// Gets the summary of the model's Xml documentation (plain text), if any.
     /// </summary>
     public string? Documentation { get; }
+
+    /// <summary>
+    /// Gets whether the nearest level that has the section of the model gives all of it: the farther levels don't complete
+    /// it (the <c>Nearest</c> mode of its <c>[ConfigurationModel]</c>). The other modes are the ones of the properties
+    /// (<see cref="ConfigurationPropertyDescription.IsNoDefaults"/>).
+    /// </summary>
+    public bool IsNearestDefaults { get; }
 
     /// <summary>
     /// Gets the properties, in their declaration order: their names are the keys of the section.
@@ -302,10 +312,11 @@ public sealed class ConfigurationPropertyDescription
     /// <param name="documentation">The summary of the property's Xml documentation (plain text), if any.</param>
     /// <param name="createCollection">For a list or a dictionary: creates the property value from the read items (a list of values or models, or a list of named entries).</param>
     /// <param name="defaultValue">The default value of the property (its initializer), when it is a basic value: for the JSON Schema.</param>
-    /// <param name="isNoDefaults">Whether the property is read on the owner's own section only (<see cref="ConfigurationNoDefaultsAttribute"/>).</param>
+    /// <param name="isNoDefaults">Whether the property is read on the owner's own section only (see <see cref="IsNoDefaults"/>).</param>
     /// <param name="sectionKinds">The kinds of a <see cref="ConfigurationPropertyKind.SectionKinds"/> property (<see cref="ConfigurationSectionKindsAttribute.Kinds"/>).</param>
     /// <param name="devDefault">The template of the development default of a secret (<see cref="ConfigurationDevDefaultAttribute"/>): for the tools.</param>
     /// <param name="isTypeNames">Whether the property is a list of type names (<see cref="ConfigurationTypeNamesAttribute"/>): a list of strings only.</param>
+    /// <param name="isNearestDefaults">Whether the nearest level that has the property gives all of it (see <see cref="IsNearestDefaults"/>).</param>
     public ConfigurationPropertyDescription( string name,
                                              ConfigurationPropertyKind kind,
                                              Type? valueType,
@@ -323,14 +334,17 @@ public sealed class ConfigurationPropertyDescription
                                              bool isNoDefaults = false,
                                              IReadOnlyList<string>? sectionKinds = null,
                                              string? devDefault = null,
-                                             bool isTypeNames = false )
+                                             bool isTypeNames = false,
+                                             bool isNearestDefaults = false )
     {
+        Throw.CheckArgument( "One mode only: read on the own section or from the nearest level.", !isNoDefaults || !isNearestDefaults );
         Throw.CheckArgument( "Only a secret has a development default.", devDefault == null || isSecret );
         Throw.CheckArgument( "Only a list of strings holds type names.",
                              !isTypeNames || (kind == ConfigurationPropertyKind.List && valueType == typeof( string ) && model == null) );
         IsTypeNames = isTypeNames;
         DevDefault = devDefault;
         IsNoDefaults = isNoDefaults;
+        IsNearestDefaults = isNearestDefaults;
         if( kind == ConfigurationPropertyKind.SectionKinds )
         {
             Throw.CheckArgument( "A Slots property has at least one kind.", sectionKinds is { Count: > 0 } );
@@ -420,9 +434,17 @@ public sealed class ConfigurationPropertyDescription
 
     /// <summary>
     /// Gets whether the property is read on the owner's own section only, never from the levels above it
-    /// (<see cref="ConfigurationNoDefaultsAttribute"/> on the property): a value in a level above is an error.
+    /// (the <c>None</c> mode of its <c>[ConfigurationDefaults]</c>, or of the <c>[ConfigurationModel]</c> of its model): a value
+    /// in a level above is an error.
     /// </summary>
     public bool IsNoDefaults { get; }
+
+    /// <summary>
+    /// Gets whether the nearest level that has the property gives all of it (the <c>Nearest</c> mode of its
+    /// <c>[ConfigurationDefaults]</c>): a nested model or a dictionary is not completed by the farther levels. The model of
+    /// the property may say it too (<see cref="ConfigurationModelDescription.IsNearestDefaults"/>).
+    /// </summary>
+    public bool IsNearestDefaults { get; }
 
     /// <summary>
     /// Gets whether the property is a list of type names (<see cref="ConfigurationTypeNamesAttribute"/> on a list of

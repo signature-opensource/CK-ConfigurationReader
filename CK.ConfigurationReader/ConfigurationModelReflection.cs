@@ -49,6 +49,10 @@ static class ConfigurationModelReflection
     {
         if( !IsModel( t ) || t.IsGenericTypeDefinition )
         {
+            if( !typeof( IConfigurationModel ).IsAssignableFrom( t ) && FindAttribute( t, "CK.Core.ConfigurationModelAttribute" ) != null )
+            {
+                return (null, $"The type '{t.FullName}' has a [ConfigurationModel] but doesn't implement IConfigurationModel: the interface makes a model.");
+            }
             return (null, $"The type '{t.FullName}' is not a configuration model: it must be a concrete class that implements IConfigurationModel.");
         }
         var ctor = t.GetConstructor( BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, Type.EmptyTypes );
@@ -57,6 +61,7 @@ static class ConfigurationModelReflection
             return (null, $"The configuration model '{t.FullName}' must have a parameterless constructor (public or not).");
         }
         building.Add( t );
+        int modelMode = GetModelDefaultsMode( t );
         // The default values: a prototype (the required members are not checked by the run time).
         object prototype;
         try
@@ -91,7 +96,7 @@ static class ConfigurationModelReflection
                 errors.Add( $"The configuration model '{t.FullName}' has a property '{p.Name}': \"{ConfigurationModelReader.SealedSectionKey}\" is a reserved key (it seals its section)." );
                 continue;
             }
-            if( TryDescribe( t, p, prototype, nullability, building, out var d, out var e ) ) properties.Add( (d, p) );
+            if( TryDescribe( t, p, modelMode, prototype, nullability, building, out var d, out var e ) ) properties.Add( (d, p) );
             else errors.Add( e );
         }
         var slots = properties.Where( x => x.D.Kind == ConfigurationPropertyKind.SectionKinds ).Select( x => x.P.Name ).ToList();
@@ -122,12 +127,14 @@ static class ConfigurationModelReflection
                                                                      if( values.Has( i ) ) props[i].SetValue( m, values[i] );
                                                                  }
                                                                  return m;
-                                                             } );
+                                                             },
+                                                             isNearestDefaults: modelMode == _nearest );
         return (description, null);
     }
 
     static bool TryDescribe( Type model,
                              PropertyInfo p,
+                             int modelMode,
                              object prototype,
                              NullabilityInfoContext nullability,
                              HashSet<Type> building,
@@ -142,6 +149,12 @@ static class ConfigurationModelReflection
         {
             type = u;
             isNullable = true;
+        }
+        int? ownMode = GetDefaultsMode( p );
+        if( ownMode != null && modelMode == _nearest )
+        {
+            error = $"The property '{p.Name}' of the configuration model '{model.FullName}' has a [ConfigurationDefaults]: the section of a DefaultsMode.Nearest model is taken whole.";
+            return false;
         }
         ConfigurationPropertyKind kind;
         Type? valueType = null;
@@ -158,6 +171,11 @@ static class ConfigurationModelReflection
             if( slotsAttribute.Kinds is not { Length: > 0 } kinds || kinds.Any( string.IsNullOrWhiteSpace ) )
             {
                 error = $"The [ConfigurationSectionKinds] of '{model.FullName}.{p.Name}' must declare at least one kind (and no empty one).";
+                return false;
+            }
+            if( ownMode != null )
+            {
+                error = $"The slots property '{p.Name}' of the configuration model '{model.FullName}' has a [ConfigurationDefaults]: each slot has its own \"Defaults\".";
                 return false;
             }
             description = new ConfigurationPropertyDescription( p.Name,
@@ -276,9 +294,10 @@ static class ConfigurationModelReflection
                                                             GetDocumentation( p.DeclaringType!.Assembly, "P:" + DocName( p.DeclaringType ) + "." + p.Name ),
                                                             createCollection,
                                                             kind == ConfigurationPropertyKind.Value && hasDefault ? current : null,
-                                                            p.IsDefined( typeof( ConfigurationNoDefaultsAttribute ), inherit: false ),
+                                                            isNoDefaults: (ownMode ?? modelMode) == _none,
                                                             devDefault: devDefault,
-                                                            isTypeNames: isTypeNames );
+                                                            isTypeNames: isTypeNames,
+                                                            isNearestDefaults: ownMode == _nearest );
         return true;
     }
 
@@ -363,6 +382,36 @@ static class ConfigurationModelReflection
     // The [ConfigurationTypeNames] is read by its name, as the [ConfigurationDevDefault]: an older CK.Abstractions doesn't
     // have it.
     static bool HasAttribute( PropertyInfo p, string fullName ) => p.GetCustomAttributesData().Any( a => a.AttributeType.FullName == fullName );
+
+    // The values of DefaultsMode: the enum and its attributes are read by their names too, no code here can refer to them.
+    const int _nearest = 1;
+    const int _none = 2;
+
+    // The mode of a model: its [ConfigurationModel], or the one of its nearest decorated base class.
+    static int GetModelDefaultsMode( Type t )
+    {
+        for( Type? c = t; c != null; c = c.BaseType )
+        {
+            if( FindAttribute( c, "CK.Core.ConfigurationModelAttribute" ) is { } a )
+            {
+                foreach( var n in a.NamedArguments )
+                {
+                    if( n.MemberName == "Defaults" && n.TypedValue.Value is int mode ) return mode;
+                }
+                return 0;
+            }
+        }
+        return 0;
+    }
+
+    // The mode of a property that has one. The [ConfigurationNoDefaults] of an older CK.Abstractions is the None mode.
+    static int? GetDefaultsMode( PropertyInfo p )
+    {
+        if( FindAttribute( p, "CK.Core.ConfigurationDefaultsAttribute" ) is { ConstructorArguments: [{ Value: int mode }] } ) return mode;
+        return HasAttribute( p, "CK.Core.ConfigurationNoDefaultsAttribute" ) ? _none : null;
+    }
+
+    static CustomAttributeData? FindAttribute( MemberInfo m, string fullName ) => m.GetCustomAttributesData().FirstOrDefault( a => a.AttributeType.FullName == fullName );
 
     // The <summary> of a member in the Xml documentation file next to the assembly, as plain text: a code reference is
     // its leaf name, <c> and <code> become ` markers, the other tags are removed, the white spaces are collapsed.

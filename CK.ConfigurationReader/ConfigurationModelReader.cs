@@ -16,6 +16,8 @@ namespace CK.Core;
 ///   key by key from the layers of its key; a dictionary entry by entry (the union of the entries of the layers), each
 ///   entry key by key; a list as a whole (the nearest layer that has it). A list of values also accepts a comma separated
 ///   string (as <c>ReadStringArray</c> of CK.Configuration).</item>
+///   <item><b>Nearest:</b> a model (or a property) whose <c>DefaultsMode</c> is <c>Nearest</c> is read from the nearest layer
+///   that has its section only: the farther ones don't complete it.</item>
 ///   <item><b>The own section only is checked:</b> an unknown key of the section is a problem; an unread key of a layer above
 ///   (a <c>"Defaults"</c>) is found by the <see cref="ConfigurationAccessTracker"/> at the end of the readings, once.
 ///   <c>"Defaults"</c> is a reserved key at any level: never a model key, never unknown, never a slot.</item>
@@ -28,7 +30,7 @@ namespace CK.Core;
 ///   doesn't describe: they are not unknown, the owner of the model reads them.</item>
 ///   <item><b>The entries</b> (<see cref="ConfigurationEntriesAttribute"/>) of a model are the keys of its section that it
 ///   doesn't describe, each one read as the entry model: entry by entry from the layers (the union of their entries), each
-///   entry key by key, as a dictionary of models. Read on the own section only with <see cref="ConfigurationNoDefaultsAttribute"/>.</item>
+///   entry key by key, as a dictionary of models. Read on the own section only with <c>DefaultsMode.None</c>.</item>
 ///   <item><b>Every error is collected</b> in the <see cref="UserMessageCollector"/>: an unknown key of the section, a
 ///   missing required key, a value that can't be converted (the invariant culture), then the
 ///   <see cref="IConfigurationModel.Validate(IConfigurationValidationContext)"/> of the model.</item>
@@ -96,7 +98,7 @@ public static class ConfigurationModelReader
     /// <param name="lenient">
     /// True to report an unknown key and a value that can't be read (a wrong type, an unknown enum name) as warnings: such a
     /// key keeps its default. A missing required key, a value that the levels above can't set
-    /// (<see cref="ConfigurationNoDefaultsAttribute"/>) and the errors of the model's <see cref="IConfigurationModel.Validate"/>
+    /// (<c>DefaultsMode.None</c>) and the errors of the model's <see cref="IConfigurationModel.Validate"/>
     /// remain errors. For a configuration that tolerates its warnings (the "#Dev" environment of a party).
     /// </param>
     /// <param name="compileView">
@@ -417,6 +419,8 @@ public static class ConfigurationModelReader
     {
         int errorCount = collector.ErrorCount;
         if( !sealedChecked ) CheckSealedSections( layers, collector.Collector, collector.Tracker );
+        // Every level has been checked for its seal: the farther ones have nothing else to say.
+        if( d.IsNearestDefaults ) layers = KeepNearest( layers );
         // The section of a model may be a scalar: true (the model with its defaults) or false (handled by the owner of the
         // section: no entry, the default of a nested model). Any other scalar is a problem. The nearest scalar is accessed.
         // An empty value is an empty section (the .NET configuration represents an empty object by an empty value).
@@ -490,6 +494,16 @@ public static class ConfigurationModelReader
             {
                 CheckSealedSections( sub, collector.Collector, collector.Tracker );
             }
+            bool subSealedChecked = false;
+            if( p.IsNearestDefaults )
+            {
+                if( p.Kind == ConfigurationPropertyKind.Model )
+                {
+                    CheckSealedSections( sub, collector.Collector, collector.Tracker );
+                    subSealedChecked = true;
+                }
+                sub = KeepNearest( sub );
+            }
             var nearest = Array.Find( sub, s => s != null );
             var propertyPath = nearest?.Path ?? $"{path}:{p.Name}";
             bool isCompile = inCompile || p.Level == ConfigurationLevel.Compile;
@@ -499,7 +513,7 @@ public static class ConfigurationModelReader
             {
                 if( p.Kind == ConfigurationPropertyKind.Model && nearest != null && (!IsScalar( nearest ) || IsTrueSection( nearest, collector )) )
                 {
-                    var nested = ReadModel( p.Model!, sub, propertyPath, collector, inCompile: false );
+                    var nested = ReadModel( p.Model!, sub, propertyPath, collector, inCompile: false, sealedChecked: subSealedChecked );
                     if( nested != null ) values.Set( i, nested );
                 }
                 continue;
@@ -519,7 +533,7 @@ public static class ConfigurationModelReader
                     // model that has slots is read without its section (a party without keys still has its features).
                     var nestedOwner = sub[0] ?? (own != null && p.Model!.Slots != null ? own.GetSection( p.Name ) : null);
                     if( nearest == null && (nestedOwner == null || p.Model!.Slots == null) ) break;
-                    var m = ReadModel( p.Model!, sub, nearest?.Path ?? nestedOwner!.Path, collector, isCompile, owner: nestedOwner );
+                    var m = ReadModel( p.Model!, sub, nearest?.Path ?? nestedOwner!.Path, collector, isCompile, owner: nestedOwner, sealedChecked: subSealedChecked );
                     if( m != null ) values.Set( i, m );
                     continue;
                 case ConfigurationPropertyKind.List:
@@ -563,6 +577,17 @@ public static class ConfigurationModelReader
             validated.Validate( new ValidationContext( collector.Collector, path ) );
         }
         return model;
+    }
+
+    // The nearest layer only, at its place (the first one remains the own section, even missing).
+    internal static ImmutableConfigurationSection?[] KeepNearest( IReadOnlyList<ImmutableConfigurationSection?> layers )
+    {
+        var result = new ImmutableConfigurationSection?[layers.Count];
+        for( int i = 0; i < result.Length; ++i )
+        {
+            if( (result[i] = layers[i]) != null ) break;
+        }
+        return result;
     }
 
     // Whether a section is a scalar: a non empty value (an empty value is an empty section: the .NET configuration
@@ -649,9 +674,14 @@ public static class ConfigurationModelReader
             var nearest = Array.Find( entryLayers, s => s != null )!;
             // false: no entry (it removes an entry of a farther level); another scalar: a problem (no entry).
             if( IsScalar( nearest ) && !IsTrueSection( nearest, collector ) ) continue;
+            if( p.IsNearestDefaults )
+            {
+                CheckSealedSections( entryLayers, collector.Collector, collector.Tracker );
+                entryLayers = KeepNearest( entryLayers );
+            }
             // The owner of the slots of an entry is its own section, even missing (with its lookup parents).
             var entryOwner = entryLayers[0] ?? own?.GetSection( name ) ?? nearest;
-            var m = ReadModel( p.Model!, entryLayers, entryOwner.Path, collector, inCompile, owner: entryOwner );
+            var m = ReadModel( p.Model!, entryLayers, entryOwner.Path, collector, inCompile, owner: entryOwner, sealedChecked: p.IsNearestDefaults );
             result.Add( new KeyValuePair<string, object?>( name, m ) );
         }
         return result;

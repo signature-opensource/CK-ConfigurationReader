@@ -11,7 +11,8 @@ namespace CK.Core;
 /// <para>
 /// The rules are the ones of the reader: a value, a list and an opaque section are the ones of the nearest layer, a nested
 /// model is combined key by key, a dictionary and the entries of a model entry by entry, a
-/// <see cref="ConfigurationNoDefaultsAttribute"/> property is the one of the own section only. The keys that the model
+/// <c>DefaultsMode.None</c> property is the one of the own section only, a <c>DefaultsMode.Nearest</c> model (or property) is
+/// the one of the nearest layer. The keys that the model
 /// doesn't describe are the options of its owner: they are combined by their structure (an object key by key, a list as a
 /// whole). When the model has slots, they are its slots: the ones of the own section only (each one has its own layers).
 /// </para>
@@ -55,6 +56,7 @@ public static class ConfigurationEffectiveSection
 
     static void AddModel( MutableConfigurationSection target, ConfigurationModelDescription d, IReadOnlyList<ImmutableConfigurationSection?> layers )
     {
+        if( d.IsNearestDefaults ) layers = ConfigurationModelReader.KeepNearest( layers );
         // The nearest scalar wins, except true: a section with its defaults.
         if( AddScalar( target, layers ) ) return;
         foreach( var key in Keys( layers ) )
@@ -69,6 +71,7 @@ public static class ConfigurationEffectiveSection
                     if( sub[0] == null ) continue;
                     sub = [sub[0]];
                 }
+                else if( d.Entries?.IsNearestDefaults == true ) sub = ConfigurationModelReader.KeepNearest( sub );
                 var child = target.GetMutableSection( key );
                 if( d.Entries != null ) AddModel( child, d.Entries.Model!, sub );
                 else AddUndescribed( child, sub );
@@ -79,6 +82,7 @@ public static class ConfigurationEffectiveSection
                 if( sub[0] == null ) continue;
                 sub = [sub[0]];
             }
+            else if( p.IsNearestDefaults ) sub = ConfigurationModelReader.KeepNearest( sub );
             var property = target.GetMutableSection( key );
             switch( p.Kind )
             {

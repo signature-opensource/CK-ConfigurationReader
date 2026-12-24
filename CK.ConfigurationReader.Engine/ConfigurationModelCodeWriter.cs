@@ -149,6 +149,7 @@ public sealed class ConfigurationModelCodeWriter
                         // The default value is for the JSON Schema of the tools (built by reflection): not at run time.
                         .Append( ", " ).Append( createCollection )
                         .Append( p.IsNoDefaults ? ", isNoDefaults: true" : "" )
+                        .Append( p.IsNearestDefaults ? ", isNearestDefaults: true" : "" )
                         // The reader needs it: a list of type names written as a string is one entry.
                         .Append( p.IsTypeNames ? ", isTypeNames: true" : "" )
                         .Append( p.Kind == ConfigurationPropertyKind.SectionKinds
@@ -157,15 +158,16 @@ public sealed class ConfigurationModelCodeWriter
                         .Append( " )" );
         }
         create.Append( "return m; }" );
+        var modelMode = d.IsNearestDefaults ? ", isNearestDefaults: true" : "";
         c.Append( create.ToString() ).NewLine()
          .Append( "static global::CK.Core.ConfigurationModelDescription? _d;" ).NewLine()
          .Append( "public static global::CK.Core.ConfigurationModelDescription Description => _d ??= new global::CK.Core.ConfigurationModelDescription( typeof( " )
          .Append( model ).Append( " ), " ).Append( Literal( d.Documentation ) ).Append( "," ).NewLine()
          .Append( "global::System.Collections.Immutable.ImmutableArray.Create<global::CK.Core.ConfigurationPropertyDescription>(" )
          .Append( descriptions.ToString() ).Append( " )," ).NewLine()
-         .Append( "static v => Fill( New(), v ) );" ).NewLine()
+         .Append( $"static v => Fill( New(), v ){modelMode} );" ).NewLine()
          .Append( "public static global::CK.Core.ConfigurationModelDescription For( " ).Append( model ).Append( " target ) => new global::CK.Core.ConfigurationModelDescription( typeof( " )
-         .Append( model ).Append( " ), Description.Documentation, Description.Properties, v => Fill( target, v ) );" ).NewLine();
+         .Append( model ).Append( " ), Description.Documentation, Description.Properties, v => Fill( target, v )" ).Append( modelMode ).Append( " );" ).NewLine();
         return true;
     }
 

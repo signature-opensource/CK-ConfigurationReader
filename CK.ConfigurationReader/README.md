@@ -127,9 +127,9 @@ Outside DI (at build time, in a tool), a collector is
 A model that owns components (a party and its features, a client and its client features) declares its **slots**:
 
 ```csharp
+[ConfigurationModel( Defaults = DefaultsMode.None )]
 public sealed class LocalPartyConfiguration : IConfigurationModel
 {
-    [ConfigurationNoDefaults]
     public string? PublicUrl { get; init; }
 
     [ConfigurationSectionKinds( "Party", "Local" )]
@@ -155,9 +155,10 @@ A section whose keys are names, each one an instance of the same model (the clie
 `"PartyClient": { "App": { ... }, "MiniApp": { ... } }`), is read by a model that declares its **entries**:
 
 ```csharp
+[ConfigurationModel( Defaults = DefaultsMode.None )]
 public sealed class PartyClientConfiguration : IConfigurationModel
 {
-    [ConfigurationEntries, ConfigurationNoDefaults]
+    [ConfigurationEntries]
     public IReadOnlyDictionary<string, ClientConfiguration> Clients { get; init; } = ...;
 }
 ```
@@ -166,7 +167,7 @@ public sealed class PartyClientConfiguration : IConfigurationModel
   its described keys). The entries property is no key (`Find` doesn't return it, `ConfigurationModelDescription.Entries`
   does); a model has at most one, and no slots with it.
 - The entries are read as a dictionary of models: the union of the entries of the layers, each entry key by key. With
-  `[ConfigurationNoDefaults]`, they are read on the own section only: an entry in a `"Defaults"` above is an error.
+  `DefaultsMode.None`, they are read on the own section only: an entry in a `"Defaults"` above is an error.
 - An entry model can have slots: their `Owner` is the entry's own section.
 - In the JSON Schema, the model's `additionalProperties` is the entry model and `x-ck-entries` is `true`; the paths of
   the secrets and of the values per deployment of an entry start with `*` (`GetSecretPaths()`: `"*:ClientSecret"`).
@@ -183,8 +184,11 @@ It is not modeled: a value is looked up where a section is read.
   sections below it, not of the anchor's own keys.
 - **The rules are the reader's:** a value is the nearest one, a list is taken whole from the nearest layer
   (`"Urls": ["c"]` on the party hides `"Urls": ["a", "b"]` of the `"Defaults"`), a nested model and a dictionary are read
-  key by key, a `[ConfigurationNoDefaults]` property is read on the own section only (a value in a `"Defaults"` is an
-  error).
+  key by key.
+- **A model chooses its mode** (`[ConfigurationModel( Defaults = ... )]`), and a property that differs from its model too
+  (`[ConfigurationDefaults( ... )]`): `DefaultsMode.MergeKeyByKey` (the default), `DefaultsMode.Nearest` (the nearest
+  level that has the section gives all of it, the farther ones don't complete it) or `DefaultsMode.None` (the own section
+  only: a value in a `"Defaults"` is an error).
 - **A raw value:** `ReadKey( anchor, path, allowDefaults )` returns the value and the path where it has been found.
 - **The accesses:** a [`ConfigurationAccessTracker`](ConfigurationAccessTracker.cs) given to the readings (below an
   anchor or along explicit layers) records the sections the values are taken from (a list taken whole: its items; a value hidden by a nearer one is not accessed). At
