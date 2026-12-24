@@ -404,11 +404,10 @@ static class ConfigurationModelReflection
         return 0;
     }
 
-    // The mode of a property that has one. The [ConfigurationNoDefaults] of an older CK.Abstractions is the None mode.
+    // The mode of a property that has one.
     static int? GetDefaultsMode( PropertyInfo p )
     {
-        if( FindAttribute( p, "CK.Core.ConfigurationDefaultsAttribute" ) is { ConstructorArguments: [{ Value: int mode }] } ) return mode;
-        return HasAttribute( p, "CK.Core.ConfigurationNoDefaultsAttribute" ) ? _none : null;
+        return FindAttribute( p, "CK.Core.ConfigurationDefaultsAttribute" ) is { ConstructorArguments: [{ Value: int mode }] } ? mode : null;
     }
 
     static CustomAttributeData? FindAttribute( MemberInfo m, string fullName ) => m.GetCustomAttributesData().FirstOrDefault( a => a.AttributeType.FullName == fullName );
