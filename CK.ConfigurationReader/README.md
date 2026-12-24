@@ -192,6 +192,15 @@ It is not modeled: a value is looked up where a section is read.
   nobody read, once: a misspelled key, a component that nobody pulls, a value that every section overrides. Their owner
   reports them (the reader reports the unknown keys of the own section only).
 
+## The effective section
+
+[`ConfigurationEffectiveSection.Get`](ConfigurationEffectiveSection.cs) gives the keys and the values that the reader takes
+from the layers as one section, at the path of the own section, whatever the layer that has each value: a tool that shows
+or analyzes a section (the CKonf plugins of the configurator) sees what the application reads. The rules are the
+reader's. A key that the model doesn't describe is an option of its owner, combined by its structure (an object key by
+key, a list as a whole), or a slot (of the own section only). Nothing is checked: the reading of the model reports the
+errors.
+
 ## The sealed sections
 
 `"SealedSection": true` seals a section of a `"Defaults"`: a nearer level can't redefine it. A section or a value at the
