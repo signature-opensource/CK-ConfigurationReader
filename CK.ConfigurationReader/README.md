@@ -57,6 +57,9 @@ public sealed class PasskeyConfiguration : IConfigurationModel
   development default (`[ConfigurationDevDefault]`, `DevDefault` of the property, for the tools only).
   `[ConfigurationTypeNames]` on a list of strings says that it holds type names (`IsTypeNames`): written as a string, it
   is one entry, never split on its commas (`"*, Acme"`); its JSON Schema marks the items (`x-ck-format: "typeName"`).
+- **`[ConfigurationBuildOutput]`** marks a `[Compile]` property that the build writes (an engine burns its value in the
+  section), never the configuration (`IsBuildOutput`): the Compile view refuses a written one at any level, the run time
+  reads it like any other value. Its JSON Schema is `readOnly` with `x-ck-buildOutput`, the Markdown table ignores it.
 - **A secret** is a property of type `ConfigurationSecretValue` (CK.Abstractions): the type says it, without an
   attribute. Read before the handles are resolved (the build reads the configuration files), it is a value or the name
   of the secret of its handle (`{ "$SECRET": "<Name>" }` or the optional `{ "$SECRET?": "<Name>" }`, with its optional
@@ -275,7 +278,7 @@ an object per model, of type `["object", "boolean"]` (its section may be `true` 
 as arrays (a list of values also accepts a string), the dictionaries as objects of models or of values
 (`additionalProperties`), an opaque property as a
 `$ref` to its schema, the default value of a basic value as its `default`. The CK vocabulary (annotations): `x-ck-level` (when not `Init`), `x-ck-secret`, `x-ck-devDefault` (the template of a development default),
-`x-ck-perDeployment`, `x-ck-format` (`"timespan"` on a `TimeSpan` string: the .NET syntax `"00:05:00"`, not the ISO 8601
+`x-ck-perDeployment`, `x-ck-buildOutput` (with the standard `readOnly`), `x-ck-format` (`"timespan"` on a `TimeSpan` string: the .NET syntax `"00:05:00"`, not the ISO 8601
 `duration` of JSON Schema).
 
 ## The Markdown table

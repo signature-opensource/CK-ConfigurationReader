@@ -21,7 +21,8 @@ public static class ConfigurationModelMarkdown
 
     /// <summary>
     /// Writes the table of a model: one row per property, its value, "(default)" when the configuration doesn't write it.
-    /// A secret is never written (only its presence).
+    /// A secret is never written (only its presence), nor a value that the build writes
+    /// (<see cref="ConfigurationPropertyDescription.IsBuildOutput"/>).
     /// </summary>
     /// <param name="b">The target builder.</param>
     /// <param name="description">The description of the model.</param>
@@ -45,6 +46,7 @@ public static class ConfigurationModelMarkdown
         b.Append( "| Key | Value |" ).AppendLine().Append( "|---|---|" ).AppendLine();
         foreach( var p in description.Properties )
         {
+            if( p.IsBuildOutput ) continue;
             if( compileView && p.Level != ConfigurationLevel.Compile && !(p.Kind == ConfigurationPropertyKind.Model && p.Model != null && HasCompile( p.Model, [] )) )
             {
                 continue;

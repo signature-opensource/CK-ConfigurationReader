@@ -483,6 +483,41 @@ public class ConfigurationModelTests
     }
 
     [Test]
+    public void a_value_of_the_build_is_refused_in_the_configuration_and_read_at_run_time()
+    {
+        var d = ConfigurationModelDescription.Get( typeof( BuildOutputModel ) );
+        d.Properties.Where( p => p.IsBuildOutput ).Select( p => p.Name ).ShouldBe( ["Computed", "Facts"], ignoreOrder: true );
+        ConfigurationModelDescription.TryGet( typeof( InvalidBuildOutputModel ), out _, out var error ).ShouldBeFalse();
+        error.ShouldContain( "has a [ConfigurationBuildOutput]: it must be [Compile] and not required" );
+
+        var own = Section( "B", """{ "Source": "s", "Computed": "c" }""" );
+        var above = Section( "D", """{ "Facts": { "Admin": "" } }""" );
+        // The build: refused at any level.
+        var c = Collector();
+        ConfigurationModelReader.TryReadCompileView<BuildOutputModel>( [own, above], "B", c, out _ ).ShouldBeFalse();
+        Errors( c ).ShouldBe( ["'B:Computed' is written by the build, never by the configuration: remove it.",
+                               "'D:Facts' is written by the build, never by the configuration: remove it."], ignoreOrder: true );
+        c = Collector();
+        ConfigurationModelReader.TryReadCompileView<BuildOutputModel>( [Section( "B", """{ "Source": "s" }""" )], "B", c, out var m ).ShouldBeTrue();
+        m.ShouldNotBeNull().Source.ShouldBe( "s" );
+        // It is no key that a configuration can write.
+        c = Collector();
+        ConfigurationModelReader.TryReadCompileView<BuildOutputModel>( [Section( "B", """{ "Nope": 1 }""" )], "B", c, out _ ).ShouldBeFalse();
+        Errors( c ).ShouldHaveSingleItem().ShouldEndWith( "the keys of 'B' are Source." );
+        // The run time reads what the build wrote.
+        c = Collector();
+        ConfigurationModelReader.TryRead<BuildOutputModel>( [own, above], "B", c, out m ).ShouldBeTrue();
+        m.ShouldNotBeNull().Computed.ShouldBe( "c" );
+        m.Facts.Keys.ShouldBe( ["Admin"] );
+
+        var p = ConfigurationModelSchema.ToJsonSchema( d )["properties"]!;
+        p["Computed"]!["readOnly"]!.GetValue<bool>().ShouldBeTrue();
+        p["Computed"]!["x-ck-buildOutput"]!.GetValue<bool>().ShouldBeTrue();
+        p["Source"]!["readOnly"].ShouldBeNull();
+        ConfigurationModelMarkdown.AppendTable( new System.Text.StringBuilder(), d, m, null ).ToString().ShouldNotContain( "Computed" );
+    }
+
+    [Test]
     public void the_documentation_keeps_its_paragraphs_and_its_lists()
     {
         var d = ConfigurationModelDescription.Get( typeof( DocumentedModel ) );

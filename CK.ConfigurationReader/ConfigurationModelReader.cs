@@ -106,7 +106,8 @@ public static class ConfigurationModelReader
     /// <see cref="ConfigurationLevel.Compile"/> properties are read (and the content of a <see cref="ConfigurationLevel.Compile"/>
     /// property); the others keep their default, and a missing required one is not an error. A nested model is entered
     /// for its own <see cref="ConfigurationLevel.Compile"/> properties; a list or a dictionary is read as a whole when it is
-    /// <see cref="ConfigurationLevel.Compile"/>. An unknown key is still a problem. The view is not validated
+    /// <see cref="ConfigurationLevel.Compile"/>. An unknown key is still a problem, and a value that the build writes
+    /// (<see cref="ConfigurationPropertyDescription.IsBuildOutput"/>) is an error at any level. The view is not validated
     /// (<see cref="IConfigurationModel.Validate"/> would see the defaults of the other values): the model is validated where
     /// it is read whole.
     /// </param>
@@ -407,6 +408,13 @@ public static class ConfigurationModelReader
         }
     }
 
+    /// <summary>
+    /// Gets the error of a configuration that writes a value of the build (<see cref="ConfigurationPropertyDescription.IsBuildOutput"/>).
+    /// </summary>
+    /// <param name="path">The path of the value.</param>
+    /// <returns>The message.</returns>
+    public static string BuildOutputMessage( string path ) => $"'{path}' is written by the build, never by the configuration: remove it.";
+
     // inCompile: the model is the content of a Compile property (its properties are Compile values).
     static object? ReadModel( ConfigurationModelDescription d,
                               IReadOnlyList<ImmutableConfigurationSection?> layers,
@@ -450,7 +458,7 @@ public static class ConfigurationModelReader
                 if( slotSections != null ) slotSections.Add( c );
                 else
                 {
-                    var keys = string.Join( ", ", d.Properties.Select( p => p.Name ) );
+                    var keys = string.Join( ", ", d.Properties.Where( p => !p.IsBuildOutput ).Select( p => p.Name ) );
                     collector.Problem( $"Unknown key '{c.Path}': the keys of '{own.Path}' are {(keys.Length > 0 ? keys : "none")}." );
                 }
             }
@@ -474,6 +482,15 @@ public static class ConfigurationModelReader
                 continue;
             }
             var sub = layers.Select( l => l?.TryGetSection( p.Name ) ).ToArray();
+            // The build reads what the configuration writes: never a value that the build itself writes.
+            if( collector.CompileView && p.IsBuildOutput )
+            {
+                foreach( var s in sub )
+                {
+                    if( s != null ) collector.Error( BuildOutputMessage( s.Path ) );
+                }
+                continue;
+            }
             // A property read on the owner's own section only: a value in a level above is an error.
             if( p.IsNoDefaults && sub.Length > 1 )
             {

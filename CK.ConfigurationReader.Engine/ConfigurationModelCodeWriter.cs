@@ -146,7 +146,8 @@ public sealed class ConfigurationModelCodeWriter
                         .Append( ", global::CK.Core.ConfigurationLevel." ).Append( p.Level )
                         .Append( ", " ).Append( Bool( p.IsSecret ) ).Append( ", " ).Append( Bool( p.IsPerDeployment ) )
                         .Append( ", " ).Append( Literal( p.SchemaUri ) ).Append( ", " ).Append( Literal( p.Documentation ) )
-                        // The default value is for the JSON Schema of the tools (built by reflection): not at run time.
+                        // The default value is for the JSON Schema of the tools (built by reflection): not at run time. Nor is
+                        // IsBuildOutput: only the build refuses a written one.
                         .Append( ", " ).Append( createCollection )
                         .Append( p.IsNoDefaults ? ", isNoDefaults: true" : "" )
                         .Append( p.IsNearestDefaults ? ", isNearestDefaults: true" : "" )

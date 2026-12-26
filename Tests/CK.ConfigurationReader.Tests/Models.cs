@@ -596,3 +596,29 @@ public sealed class DocumentedModel : IConfigurationModel
     /// </summary>
     public string? Steps { get; init; }
 }
+
+/// <summary>
+/// A model with values that the build writes.
+/// </summary>
+public sealed class BuildOutputModel : IConfigurationModel
+{
+    [Compile]
+    public string? Source { get; init; }
+
+    [Compile]
+    [ConfigurationBuildOutput]
+    public string? Computed { get; init; }
+
+    [Compile]
+    [ConfigurationBuildOutput]
+    public IReadOnlyDictionary<string, string> Facts { get; init; } = new Dictionary<string, string>();
+}
+
+/// <summary>
+/// Invalid: the build writes Compile values only.
+/// </summary>
+public sealed class InvalidBuildOutputModel : IConfigurationModel
+{
+    [ConfigurationBuildOutput]
+    public string? Computed { get; init; }
+}

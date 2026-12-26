@@ -274,18 +274,26 @@ static class ConfigurationModelReflection
             error = $"The property '{p.Name}' of the configuration model '{model.FullName}' has a [ConfigurationTypeNames]: only a list of strings holds type names.";
             return false;
         }
+        bool isRequired = // The C# required keyword, or the attribute (a model created by others than its reader).
+                          p.IsDefined( typeof( RequiredMemberAttribute ), inherit: false )
+                          || p.IsDefined( typeof( ConfigurationRequiredAttribute ), inherit: false );
+        var level = p.GetCustomAttribute<ConfigurationLevelAttribute>()?.Level ?? ConfigurationLevel.Init;
+        bool isBuildOutput = p.IsDefined( typeof( ConfigurationBuildOutputAttribute ), inherit: false );
+        if( isBuildOutput && (level != ConfigurationLevel.Compile || isRequired) )
+        {
+            error = $"The property '{p.Name}' of the configuration model '{model.FullName}' has a [ConfigurationBuildOutput]: it must be [Compile] and not required (the build writes it, never the configuration).";
+            return false;
+        }
         var current = p.GetValue( prototype );
         bool hasDefault = current != null && !(p.PropertyType.IsValueType && current.Equals( Activator.CreateInstance( p.PropertyType ) ));
         description = new ConfigurationPropertyDescription( p.Name,
                                                             kind,
                                                             valueType,
                                                             nested,
-                                                            // The C# required keyword, or the attribute (a model created by others than its reader).
-                                                            p.IsDefined( typeof( RequiredMemberAttribute ), inherit: false )
-                                                            || p.IsDefined( typeof( ConfigurationRequiredAttribute ), inherit: false ),
+                                                            isRequired,
                                                             isNullable,
                                                             hasDefault,
-                                                            p.GetCustomAttribute<ConfigurationLevelAttribute>()?.Level ?? ConfigurationLevel.Init,
+                                                            level,
                                                             // A ConfigurationSecretValue is a secret: its type says it.
                                                             valueType == typeof( ConfigurationSecretValue ),
                                                             p.IsDefined( typeof( ConfigurationPerDeploymentAttribute ), inherit: false ),
@@ -297,7 +305,8 @@ static class ConfigurationModelReflection
                                                             isNoDefaults: (ownMode ?? modelMode) == _none,
                                                             devDefault: devDefault,
                                                             isTypeNames: isTypeNames,
-                                                            isNearestDefaults: ownMode == _nearest );
+                                                            isNearestDefaults: ownMode == _nearest,
+                                                            isBuildOutput: isBuildOutput );
         return true;
     }
 

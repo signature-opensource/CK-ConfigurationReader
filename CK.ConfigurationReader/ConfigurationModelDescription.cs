@@ -320,6 +320,7 @@ public sealed class ConfigurationPropertyDescription
     /// <param name="devDefault">The template of the development default of a secret (<see cref="ConfigurationDevDefaultAttribute"/>): for the tools.</param>
     /// <param name="isTypeNames">Whether the property is a list of type names (<see cref="ConfigurationTypeNamesAttribute"/>): a list of strings only.</param>
     /// <param name="isNearestDefaults">Whether the nearest level that has the property gives all of it (see <see cref="IsNearestDefaults"/>).</param>
+    /// <param name="isBuildOutput">Whether the build writes the value (see <see cref="IsBuildOutput"/>).</param>
     public ConfigurationPropertyDescription( string name,
                                              ConfigurationPropertyKind kind,
                                              Type? valueType,
@@ -338,8 +339,11 @@ public sealed class ConfigurationPropertyDescription
                                              IReadOnlyList<string>? sectionKinds = null,
                                              string? devDefault = null,
                                              bool isTypeNames = false,
-                                             bool isNearestDefaults = false )
+                                             bool isNearestDefaults = false,
+                                             bool isBuildOutput = false )
     {
+        Throw.CheckArgument( "The build writes Compile values only, and never a required one.", !isBuildOutput || (level == ConfigurationLevel.Compile && !isRequired) );
+        IsBuildOutput = isBuildOutput;
         Throw.CheckArgument( "One mode only: read on the own section or from the nearest level.", !isNoDefaults || !isNearestDefaults );
         Throw.CheckArgument( "Only a secret has a development default.", devDefault == null || isSecret );
         Throw.CheckArgument( "Only a list of strings holds type names.",
@@ -448,6 +452,13 @@ public sealed class ConfigurationPropertyDescription
     /// the property may say it too (<see cref="ConfigurationModelDescription.IsNearestDefaults"/>).
     /// </summary>
     public bool IsNearestDefaults { get; }
+
+    /// <summary>
+    /// Gets whether the build writes the value (<see cref="ConfigurationBuildOutputAttribute"/>): a configuration that writes
+    /// it is an error in the Compile view (what the build sees). For the tools and the build: a generated description doesn't
+    /// say it, the run time reads the value like any other.
+    /// </summary>
+    public bool IsBuildOutput { get; }
 
     /// <summary>
     /// Gets whether the property is a list of type names (<see cref="ConfigurationTypeNamesAttribute"/> on a list of
