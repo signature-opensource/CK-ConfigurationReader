@@ -495,15 +495,15 @@ public class ConfigurationModelTests
         // The build: refused at any level.
         var c = Collector();
         ConfigurationModelReader.TryReadCompileView<BuildOutputModel>( [own, above], "B", c, out _ ).ShouldBeFalse();
-        Errors( c ).ShouldBe( ["'B:Computed' is written by the build, never by the configuration: remove it.",
-                               "'D:Facts' is written by the build, never by the configuration: remove it."], ignoreOrder: true );
+        Errors( c ).ShouldBe( ["'Test:B:Computed' is written by the build, never by the configuration: remove it.",
+                               "'Test:D:Facts' is written by the build, never by the configuration: remove it."], ignoreOrder: true );
         c = Collector();
         ConfigurationModelReader.TryReadCompileView<BuildOutputModel>( [Section( "B", """{ "Source": "s" }""" )], "B", c, out var m ).ShouldBeTrue();
         m.ShouldNotBeNull().Source.ShouldBe( "s" );
         // It is no key that a configuration can write.
         c = Collector();
         ConfigurationModelReader.TryReadCompileView<BuildOutputModel>( [Section( "B", """{ "Nope": 1 }""" )], "B", c, out _ ).ShouldBeFalse();
-        Errors( c ).ShouldHaveSingleItem().ShouldEndWith( "the keys of 'B' are Source." );
+        Errors( c ).ShouldHaveSingleItem().ShouldEndWith( "the keys of 'Test:B' are Source." );
         // The run time reads what the build wrote.
         c = Collector();
         ConfigurationModelReader.TryRead<BuildOutputModel>( [own, above], "B", c, out m ).ShouldBeTrue();
