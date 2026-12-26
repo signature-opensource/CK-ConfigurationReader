@@ -70,7 +70,8 @@ public sealed class ConfigurationModelDescription
     /// Initializes a new description. Called by the generated code (and by the reflection of <see cref="TryGet"/>).
     /// </summary>
     /// <param name="modelType">The model type.</param>
-    /// <param name="documentation">The summary of the model's Xml documentation (plain text), if any.</param>
+    /// <param name="documentation">The summary of the model's Xml documentation, if any: its paragraphs and its lists are
+    /// separated by an empty line, an item of a list is a line that starts with "- " or "1. ".</param>
     /// <param name="properties">The properties (the keys).</param>
     /// <param name="create">Creates a model from its read values.</param>
     /// <param name="isNearestDefaults">Whether the nearest level that has the section gives all of it (see <see cref="IsNearestDefaults"/>).</param>
@@ -95,7 +96,8 @@ public sealed class ConfigurationModelDescription
     public Type ModelType { get; }
 
     /// <summary>
-    /// Gets the summary of the model's Xml documentation (plain text), if any.
+    /// Gets the summary of the model's Xml documentation, if any: its paragraphs and its lists are
+    /// separated by an empty line, an item of a list is a line that starts with "- " or "1. ".
     /// </summary>
     public string? Documentation { get; }
 
@@ -309,7 +311,8 @@ public sealed class ConfigurationPropertyDescription
     /// <param name="isSecret">Whether the value is a secret.</param>
     /// <param name="isPerDeployment">Whether each deployment writes the value.</param>
     /// <param name="schemaUri">The JSON Schema of an opaque property, if any.</param>
-    /// <param name="documentation">The summary of the property's Xml documentation (plain text), if any.</param>
+    /// <param name="documentation">The summary of the property's Xml documentation, if any: its paragraphs and its lists are
+    /// separated by an empty line, an item of a list is a line that starts with "- " or "1. ".</param>
     /// <param name="createCollection">For a list or a dictionary: creates the property value from the read items (a list of values or models, or a list of named entries).</param>
     /// <param name="defaultValue">The default value of the property (its initializer), when it is a basic value: for the JSON Schema.</param>
     /// <param name="isNoDefaults">Whether the property is read on the owner's own section only (see <see cref="IsNoDefaults"/>).</param>
@@ -464,7 +467,8 @@ public sealed class ConfigurationPropertyDescription
     public string? SchemaUri { get; }
 
     /// <summary>
-    /// Gets the summary of the property's Xml documentation (plain text), if any.
+    /// Gets the summary of the property's Xml documentation, if any: its paragraphs and its lists are
+    /// separated by an empty line, an item of a list is a line that starts with "- " or "1. ".
     /// </summary>
     public string? Documentation { get; }
 

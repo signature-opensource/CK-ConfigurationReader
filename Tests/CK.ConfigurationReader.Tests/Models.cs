@@ -566,3 +566,33 @@ public sealed class BadTypeNamesModel : IConfigurationModel
     [ConfigurationTypeNames]
     public IReadOnlyList<int> Numbers { get; init; } = [];
 }
+
+/// <summary>
+/// A model with a structured
+/// documentation.<para>Its second
+/// paragraph.</para>
+/// </summary>
+public sealed class DocumentedModel : IConfigurationModel
+{
+    /// <summary>
+    /// The mode. It is one of:
+    /// <list type="bullet">
+    ///   <item>A plain <c>item</c>.</item>
+    ///   <item><term>Off</term><description>Nothing, see
+    ///   <see cref="Steps"/>.</description></item>
+    ///   <item><term>Alone</term></item>
+    ///   <item><description><para>One.</para><para>Two.</para>
+    ///     <list type="number"><item>First.</item><item>Second.</item></list>
+    ///   </description></item>
+    ///   <item></item>
+    /// </list>
+    /// After the list.
+    /// <para></para>
+    /// </summary>
+    public string? Mode { get; init; }
+
+    /// <summary>
+    /// <list type="number"><item>Do this<br/>then that.</item><item>Done.</item></list>
+    /// </summary>
+    public string? Steps { get; init; }
+}

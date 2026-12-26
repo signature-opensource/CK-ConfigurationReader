@@ -412,8 +412,10 @@ static class ConfigurationModelReflection
 
     static CustomAttributeData? FindAttribute( MemberInfo m, string fullName ) => m.GetCustomAttributesData().FirstOrDefault( a => a.AttributeType.FullName == fullName );
 
-    // The <summary> of a member in the Xml documentation file next to the assembly, as plain text: a code reference is
-    // its leaf name, <c> and <code> become ` markers, the other tags are removed, the white spaces are collapsed.
+    // The <summary> of a member in the Xml documentation file next to the assembly, as text: a code reference is its leaf
+    // name, <c> and <code> become ` markers, the other tags are removed, the white spaces are collapsed. The paragraphs
+    // and the lists are kept: they are separated by an empty line, an item of a list is a line that starts with "- " (or
+    // "1. " when the list is numbered).
     static string? GetDocumentation( Assembly a, string memberId )
     {
         if( !_docs.TryGetValue( a, out var doc ) )
@@ -436,13 +438,28 @@ static class ConfigurationModelReflection
         var summary = doc?.Root?.Element( "members" )?.Elements( "member" )
                           .FirstOrDefault( m => (string?)m.Attribute( "name" ) == memberId )?.Element( "summary" );
         if( summary == null ) return null;
-        var b = new StringBuilder();
-        AppendText( b, summary );
-        var text = Regex.Replace( b.ToString(), @"\s+", " " ).Trim();
+        var text = string.Join( "\n\n", GetBlocks( summary ).Select( b => b.Text ) );
         return text.Length == 0 ? null : text;
     }
 
-    static void AppendText( StringBuilder b, XElement e )
+    // The blocks of an element, in order: its paragraphs (one line each) and its lists (one line per item).
+    static List<(string Text, bool IsList)> GetBlocks( XElement e )
+    {
+        var blocks = new List<(string Text, bool IsList)>();
+        var current = new StringBuilder();
+        AppendBlocks( blocks, current, e );
+        EndParagraph( blocks, current );
+        return blocks;
+    }
+
+    static void EndParagraph( List<(string Text, bool IsList)> blocks, StringBuilder current )
+    {
+        var text = Regex.Replace( current.ToString(), @"\s+", " " ).Trim();
+        current.Clear();
+        if( text.Length > 0 ) blocks.Add( (text, false) );
+    }
+
+    static void AppendBlocks( List<(string Text, bool IsList)> blocks, StringBuilder b, XElement e )
     {
         foreach( var n in e.Nodes() )
         {
@@ -451,9 +468,22 @@ static class ConfigurationModelReflection
             {
                 switch( c.Name.LocalName )
                 {
+                    case "para":
+                        EndParagraph( blocks, b );
+                        AppendBlocks( blocks, b, c );
+                        EndParagraph( blocks, b );
+                        break;
+                    case "list":
+                        EndParagraph( blocks, b );
+                        var list = GetList( c );
+                        if( list.Length > 0 ) blocks.Add( (list, true) );
+                        break;
+                    case "br":
+                        b.Append( ' ' );
+                        break;
                     case "see":
                     case "seealso":
-                        if( !c.IsEmpty ) AppendText( b, c );
+                        if( !c.IsEmpty ) AppendBlocks( blocks, b, c );
                         else
                         {
                             var r = (string?)c.Attribute( "cref" ) ?? (string?)c.Attribute( "langword" ) ?? (string?)c.Attribute( "href" ) ?? "";
@@ -473,14 +503,42 @@ static class ConfigurationModelReflection
                     case "c":
                     case "code":
                         b.Append( '`' );
-                        AppendText( b, c );
+                        AppendBlocks( blocks, b, c );
                         b.Append( '`' );
                         break;
                     default:
-                        AppendText( b, c );
+                        AppendBlocks( blocks, b, c );
                         break;
                 }
             }
         }
+    }
+
+    // One line per item: "- text", "- term: description", or "1. text" when the list is numbered. The paragraphs of an item
+    // are on its line, a list in an item is below it, indented. The header of a table is ignored.
+    static string GetList( XElement list )
+    {
+        bool numbered = (string?)list.Attribute( "type" ) == "number";
+        var lines = new List<string>();
+        int number = 0;
+        foreach( var item in list.Elements( "item" ) )
+        {
+            var term = item.Element( "term" );
+            var description = item.Element( "description" );
+            var blocks = GetBlocks( description ?? term ?? item );
+            var text = string.Join( " ", blocks.Where( b => !b.IsList ).Select( b => b.Text ) );
+            if( term != null && description != null )
+            {
+                var name = string.Join( " ", GetBlocks( term ).Select( b => b.Text ) );
+                if( name.Length > 0 ) text = text.Length > 0 ? $"{name}: {text}" : name;
+            }
+            if( blocks.Count == 0 && text.Length == 0 ) continue;
+            lines.Add( $"{(numbered ? $"{++number}." : "-")} {text}" );
+            foreach( var nested in blocks.Where( b => b.IsList ) )
+            {
+                lines.AddRange( nested.Text.Split( '\n' ).Select( l => "  " + l ) );
+            }
+        }
+        return string.Join( "\n", lines );
     }
 }

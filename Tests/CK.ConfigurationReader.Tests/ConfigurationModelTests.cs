@@ -483,6 +483,24 @@ public class ConfigurationModelTests
     }
 
     [Test]
+    public void the_documentation_keeps_its_paragraphs_and_its_lists()
+    {
+        var d = ConfigurationModelDescription.Get( typeof( DocumentedModel ) );
+        d.Documentation.ShouldBe( "A model with a structured documentation.\n\nIts second paragraph." );
+        d.Find( "Mode" )!.Documentation.ShouldBe( "The mode. It is one of:\n\n"
+                                                  + "- A plain `item`.\n"
+                                                  + "- Off: Nothing, see Steps.\n"
+                                                  + "- Alone\n"
+                                                  + "- One. Two.\n"
+                                                  + "  1. First.\n"
+                                                  + "  2. Second.\n\n"
+                                                  + "After the list." );
+        d.Find( "Steps" )!.Documentation.ShouldBe( "1. Do this then that.\n2. Done." );
+        // The JSON Schema has the same text.
+        ConfigurationModelSchema.ToJsonSchema( d )["properties"]!["Steps"]!["description"]!.GetValue<string>().ShouldBe( d.Find( "Steps" )!.Documentation );
+    }
+
+    [Test]
     public void a_real_object_is_configurable_only_as_its_own_model()
     {
         ConfigurationOwner.TryGet( typeof( RealObjectModel ), out var model, out var error ).ShouldBeTrue( error );

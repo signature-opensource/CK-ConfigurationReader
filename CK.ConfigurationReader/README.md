@@ -78,7 +78,9 @@ required, nullable, default value, metadata and the summary of their Xml documen
   the type is not a model (not a concrete class that implements `IConfigurationModel`, an unsupported property type, no
   parameterless constructor, a property that hides an inherited one).
   The documentation comes from the Xml documentation file next to the model's assembly, when there is one (the packages
-  have it; a local Debug build doesn't).
+  have it; a local Debug build doesn't). It is a text: the paragraphs (`<para>`) and the lists (`<list>`) of the summary are
+  separated by an empty line, an item is a line that starts with `- ` (`- term: description`) or `1. ` in a numbered
+  list. Its first paragraph should say what the value is: a tool can show it alone (the form of the configurator does).
 - **As code**, at run time: the engine that creates a modeled object generates its description and its creation with
   [CK.ConfigurationReader.Engine](../CK.ConfigurationReader.Engine/README.md). The model is created without reflection: an
   `[UnsafeAccessor]` calls its constructor and the `init` setters of the read properties, on the class that declares them
